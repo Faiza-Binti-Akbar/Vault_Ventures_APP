@@ -34,7 +34,7 @@ function migrationConnection() {
   };
 }
 
-test('M01/M02/M03 migration files load in immutable version order without legal seeds', async () => {
+test('M01/M02/M03/M04 migration files load in immutable version order without legal seeds', async () => {
   const migrations = await loadMigrations(migrationDirectory);
   assert.deepEqual(
     migrations.map(({ version }) => version),
@@ -42,6 +42,7 @@ test('M01/M02/M03 migration files load in immutable version order without legal 
       '20261119160000_m01_legal_document_versions',
       '20261119161000_m02_participant_accounts_roles_consents',
       '20261120120000_m03_participant_auth_sessions',
+      '20261122120000_m04_participant_profiles',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -49,6 +50,8 @@ test('M01/M02/M03 migration files load in immutable version order without legal 
   assert.match(migrations[1].sql, /CONSTRAINT uq_accounts_email UNIQUE \(email\)/);
   assert.match(migrations[1].sql, /display_name VARCHAR\(120\) NULL/);
   assert.match(migrations[2].sql, /CREATE TABLE auth_sessions/);
+  assert.match(migrations[3].sql, /CREATE TABLE founder_profiles/);
+  assert.doesNotMatch(migrations[3].sql, /CREATE TABLE (admin|deal)/i);
 });
 
 test('migration history prevents silent reruns', async () => {
@@ -57,12 +60,12 @@ test('migration history prevents silent reruns', async () => {
   const logs = [];
 
   await runMigrations({ connection, migrations, log: (message) => logs.push(message) });
-  assert.equal(connection.migrationSql.length, 3);
-  assert.equal(connection.applied.size, 3);
+  assert.equal(connection.migrationSql.length, 4);
+  assert.equal(connection.applied.size, 4);
 
   await runMigrations({ connection, migrations, log: (message) => logs.push(message) });
-  assert.equal(connection.migrationSql.length, 3);
-  assert.equal(logs.filter((message) => message.startsWith('Already applied')).length, 3);
+  assert.equal(connection.migrationSql.length, 4);
+  assert.equal(logs.filter((message) => message.startsWith('Already applied')).length, 4);
 });
 
 test('changed checksum for an applied migration fails closed', async () => {
@@ -75,4 +78,16 @@ test('changed checksum for an applied migration fails closed', async () => {
     /Applied migration checksum mismatch/,
   );
   assert.equal(connection.migrationSql.length, 0);
+});
+
+test('migration checksum is stable across LF and CRLF checkouts', async () => {
+  const migrations = await loadMigrations(migrationDirectory);
+  const crypto = require('node:crypto');
+  for (const migration of migrations) {
+    const canonical = migration.sql.replace(/\r\n/g, '\n');
+    assert.equal(
+      migration.checksum,
+      crypto.createHash('sha256').update(canonical).digest('hex'),
+    );
+  }
 });

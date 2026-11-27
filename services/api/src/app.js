@@ -6,6 +6,7 @@ const express = require('express');
 const { ApiError } = require('./middleware/api-error');
 const { errorHandler } = require('./middleware/error-handler');
 const authRouter = require('./modules/auth/auth.routes');
+const profileRouter = require('./modules/profiles/profile.routes');
 const {
   getParticipant,
   participantAuth,
@@ -31,6 +32,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/v1/auth', authRouter);
 app.get('/api/v1/me', participantAuth, getParticipant);
+app.use('/api/v1/me/profile', profileRouter);
 
 app.use((req, res, next) => {
   next(new ApiError(404, 'NOT_FOUND', 'Route not found'));

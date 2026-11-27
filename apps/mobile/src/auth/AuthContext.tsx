@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { router, useSegments } from 'expo-router';
-import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
+import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useState } from 'react';
 
 import {
   type AuthSession,
@@ -18,6 +18,7 @@ type AuthContextValue = {
   restoring: boolean;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  authenticatedFetch(path: string, init?: RequestInit): Promise<Response>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -59,9 +60,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (restoring) return;
-    const onHome = segments[0] === 'home';
-    if (session && !onHome) router.replace('/home');
-    if (!session && onHome) router.replace('/login');
+    const currentRoute = segments[0];
+    const protectedRoutes = new Set(['home', 'profile', 'edit-profile']);
+    const isProtectedRoute = protectedRoutes.has(currentRoute);
+    if (session && !isProtectedRoute) router.replace('/home');
+    if (!session && isProtectedRoute) router.replace('/login');
   }, [restoring, segments, session]);
 
   async function signIn(email: string, password: string) {
@@ -89,8 +92,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }
 
+  const authenticatedFetch = useCallback(async (path: string, init: RequestInit = {}) => {
+    if (!session) throw new Error('Authentication is required.');
+    const send = (accessToken: string) => fetch(path, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
+    });
+    let response = await send(session.accessToken);
+    if (response.status !== 401) return response;
+    try {
+      const renewed = await refreshParticipant(session.refreshToken);
+      await saveSession(renewed);
+      setSession(renewed);
+      response = await send(renewed.accessToken);
+      return response;
+    } catch (error) {
+      await clearSession();
+      setSession(undefined);
+      throw error;
+    }
+  }, [session]);
+
   return (
-    <AuthContext.Provider value={{ account: session?.account, restoring, signIn, signOut }}>
+    <AuthContext.Provider value={{ account: session?.account, restoring, signIn, signOut, authenticatedFetch }}>
       {children}
     </AuthContext.Provider>
   );

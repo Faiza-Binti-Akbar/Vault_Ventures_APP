@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
 import { useAuth } from '../auth/AuthContext';
 import { AuthShell } from '../components/AuthShell';
@@ -28,6 +29,7 @@ export default function HomeScreen() {
         message="The 15-minute access token and rotating refresh session are provisional for this university demonstration."
       />
       <View style={styles.actions}>
+        <Button label="My profile" onPress={() => router.push('/profile')} />
         <Button label="Sign out" onPress={() => void signOut()} variant="secondary" />
       </View>
     </AuthShell>
@@ -47,5 +49,5 @@ const styles = StyleSheet.create({
   label: { color: colors.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
   email: { color: colors.ink, fontSize: 20, fontWeight: '800' },
   meta: { color: colors.inkMuted, fontSize: 13, lineHeight: 19 },
-  actions: { marginTop: 18 },
+  actions: { marginTop: 18, gap: 12 },
 });

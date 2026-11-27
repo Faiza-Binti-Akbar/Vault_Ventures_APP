@@ -1,0 +1,48 @@
+const { ApiError } = require('../../middleware/api-error');
+const { validateProfileInput } = require('./profile.validation');
+
+function dateOnly(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value.slice(0, 10);
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return null;
+}
+
+function responseShape(role, row) {
+  const p = row.profile;
+  const common = { displayName: row.displayName, bio: p?.bio ?? null };
+  let profileFields = common;
+  if (role === 'founder') profileFields = { ...common, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, durationMonths: e.duration_months })) };
+  if (role === 'investor') profileFields = { ...common, investorType: p?.investor_type ?? null, availableAmount: p?.available_amount ?? null, minAmount: p?.min_amount ?? null, maxAmount: p?.max_amount ?? null, locationPreference: p?.location_preference ?? null, involvementLevel: p?.involvement_level ?? null };
+  if (role === 'professional') profileFields = { ...common, availabilityHoursPerWeek: p?.availability_hours_per_week ?? null, availableFrom: dateOnly(p?.available_from), compensationType: p?.compensation_type ?? null, compensationMin: p?.compensation_min ?? null, compensationMax: p?.compensation_max ?? null, equityPct: p?.equity_pct ?? null, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, organisation: e.organisation, durationMonths: e.duration_months })) };
+  return { roleCode: role, profileFields, completeness: { calculationStatus: 'pending_definition', percentage: null } };
+}
+
+class ProfileService {
+  constructor(repository) { this.repository = repository; }
+  async context(accountDbId) {
+    if (!(await this.repository.assertReady())) throw new ApiError(503, 'PROFILE_SCHEMA_REQUIRED', 'Participant profiles are unavailable until the reviewed profile migration is explicitly applied');
+    const roles = await this.repository.resolveSoleRole(accountDbId);
+    if (roles.length !== 1) throw new ApiError(409, 'ACTIVE_ROLE_REQUIRED', 'Profile access requires one unambiguous active participant role');
+    const [{ id, role_code: role }] = roles;
+    if (!['founder', 'investor', 'professional'].includes(role)) throw new ApiError(403, 'ROLE_NOT_ALLOWED', 'Participant role cannot access profiles');
+    return { accountRoleId: id, role };
+  }
+  async get(accountDbId) {
+    const { accountRoleId, role } = await this.context(accountDbId);
+    return responseShape(role, await this.repository.getProfile(accountDbId, accountRoleId, role));
+  }
+  async update(accountDbId, body) {
+    const { accountRoleId, role } = await this.context(accountDbId);
+    const input = validateProfileInput(role, body);
+    await this.repository.updateProfile({ accountDbId, accountRoleId, role, input });
+    return this.get(accountDbId);
+  }
+}
+
+module.exports = { ProfileService, responseShape };
