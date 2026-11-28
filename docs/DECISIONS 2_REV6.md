@@ -2580,6 +2580,12 @@ All cards in this section have **Status: PENDING**. Their recommendations are pr
 
 ## 19. Approval log
 
+**Step 3.7 owner-directed demo role behavior (2026-11-28):** For the local demo, use DEC-005 option B behavior (switch and add roles) and G-06 / DEC-047 option A behavior (persist the selected membership on the account). Only Founder, Investor and Skilled Professional are eligible. Existing single-role accounts need no initial selection. Role removal remains out of scope. Enable with `PROFILE_ROLES_DEMO_ENABLED=true` after schema review and execution authorization. These local demo instructions do not close the broader decision cards. Other-participant profile visibility stays owner-only until an allowed-field and access-condition contract is defined.
+
+**Step 3.7 local demo direction (2026-11-28):** The owner delegated a provisional, server-calculated profile checklist (BE-USR-008 / PRO-006). Enable only with `PROFILE_COMPLETION_DEMO_ENABLED=true`. Score is the rounded share of completed checklist items. Common items are display name and biography. Founder adds structured experience. Investor adds investor type, available amount and valid range, industries, stage and risk. Professional adds structured experience, skill with proficiency, availability with a date and compensation expectations applicable to the selected compensation type. Photo, verification, readiness and optional fields do not count. The formal completion formula, DEC-005 and G-06 retain their existing statuses.
+
+**Step 3.6 local university demo direction (2026-11-28):** The owner supplied provisional industry, stage, risk, skill and proficiency catalogs for participant profiles (BE-DEC-10). This direction applies to the local demo only. The owner also directed owner-only JPEG/PNG/WebP profile photos, up to 5 MB, with controlled local filesystem storage and a database reference (OD-05/API-DEC-006, demo scope). The broader file-storage, catalog governance and G-09/DEC-006 decisions retain their existing statuses. Shared migrations require Alvi and Faiza review and separate execution authorization.
+
 Entries for G-01, OD-01, OD-03 and OD-07 were approved by the owner at conversation level (message sent 23:05, Asia/Dhaka, 2026-11-15) and recorded in this revision on the owner's instruction (message sent 23:17). Only the items with filled rows are approved.
 
 | Ref | DEC | Option approved | Approver | Date | Notes |

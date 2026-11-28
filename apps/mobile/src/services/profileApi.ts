@@ -15,11 +15,17 @@ export type ProfileFields = {
   compensationMin?: string | null;
   compensationMax?: string | null;
   equityPct?: string | null;
+  industries?: string[];
+  stagePreference?: string | null;
+  riskPreference?: string | null;
+  skills?: { code: string; proficiency: string }[];
 };
 export type ParticipantProfile = {
   roleCode: 'founder' | 'investor' | 'professional';
   profileFields: ProfileFields;
-  completeness: { calculationStatus: 'pending_definition'; percentage: null };
+  completeness:
+    | { calculationStatus: 'pending_definition'; percentage: null }
+    | { calculationStatus: 'demo'; percentage: number; missing: string[] };
 };
 type AuthFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
@@ -40,6 +46,45 @@ async function parse(response: Response): Promise<ParticipantProfile> {
 export async function getMyProfile(authFetch: AuthFetch) {
   return parse(await authFetch(`${baseUrl()}/api/v1/me/profile`));
 }
-export async function updateMyProfile(authFetch: AuthFetch, fields: Partial<ProfileFields>) {
-  return parse(await authFetch(`${baseUrl()}/api/v1/me/profile`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields) }));
+export async function getHeldRoles(authFetch: AuthFetch) {
+  const response = await authFetch(`${baseUrl()}/api/v1/me/roles`);
+  if (!response.ok) throw new Error('Enrolled roles could not be loaded.');
+  const { data, meta } = await response.json() as {
+    data: { roleCode: ParticipantProfile['roleCode'] }[]; meta?: { roleManagementAvailable?: boolean };
+  };
+  return { roles: data.map(({ roleCode }) => roleCode), canManage: meta?.roleManagementAvailable === true };
+}
+export async function changeProfileRole(authFetch: AuthFetch, roleCode: ParticipantProfile['roleCode'], enroll: boolean) {
+  const endpoint = enroll ? 'roles' : 'active-role';
+  const response = await authFetch(`${baseUrl()}/api/v1/me/${endpoint}`, {
+    method: enroll ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roleCode }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({})) as { error?: { message?: string } };
+    throw new Error(result.error?.message ?? 'Could not update your participant role.');
+  }
+}
+export async function updateMyProfile(authFetch: AuthFetch, fields: Partial<ProfileFields>, role: ParticipantProfile['roleCode']) {
+  return parse(await authFetch(`${baseUrl()}/api/v1/me/profile`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-Profile-Role': role }, body: JSON.stringify(fields),
+  }));
+}
+
+export type CatalogEntry = { code: string; label: string };
+export async function requestProfilePhoto(authFetch: AuthFetch, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: string) {
+  const response = await authFetch(`${baseUrl()}/api/v1/me/profile/photo`, {
+    method, body, headers: body === undefined ? undefined : { 'Content-Type': 'text/plain;charset=UTF-8' },
+  });
+  if (response.status === 204) return undefined;
+  const payload = await response.json().catch(() => ({})) as {
+    data?: { mediaType: string; base64: string } | null; error?: { message?: string };
+  };
+  if (!response.ok) throw new Error(payload.error?.message ?? 'Profile photo request failed.');
+  return payload.data ? `data:${payload.data.mediaType};base64,${payload.data.base64}` : undefined;
+}
+export async function getProfileCatalog(authFetch: AuthFetch, list: string): Promise<CatalogEntry[]> {
+  const response = await authFetch(`${baseUrl()}/api/v1/reference-data/${list}`);
+  if (!response.ok) throw new Error('Profile reference lists are unavailable.');
+  const { data } = await response.json() as { data: CatalogEntry[] };
+  return data;
 }

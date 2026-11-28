@@ -72,9 +72,29 @@ Review the full M03 constraints and every Participant lookup before adopting the
 
 ## Tier 1 verification and audit
 
-DB-E018 and DB-E020 are the canonical state and history entities. DB-E017 and DB-E019 remain dependencies for real protected evidence and require an approved access/storage design. This fragment covers the Tier 1 queue and transition metadata.
+DB-E017 holds protected file metadata, DB-E018 holds request state, DB-E019 links the request to evidence, and DB-E020 is append-only transition history. The evidence fragments remain subject to OD-05 and joint review of the storage, access and scanning contracts. Profile photos from the Participant batch do not substitute for protected verification evidence.
 
 ```sql
+CREATE TABLE protected_files (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  public_id CHAR(36) NOT NULL,
+  uploaded_by_account_id BIGINT UNSIGNED NOT NULL,
+  purpose VARCHAR(30) NOT NULL,
+  storage_key VARCHAR(255) NOT NULL,
+  display_name VARCHAR(200) NOT NULL,
+  content_type VARCHAR(100) NOT NULL,
+  byte_size BIGINT UNSIGNED NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  scan_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  status VARCHAR(20) NOT NULL DEFAULT 'stored',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_protected_file_public_id (public_id),
+  UNIQUE KEY uq_protected_file_storage_key (storage_key),
+  CONSTRAINT fk_protected_file_uploader
+    FOREIGN KEY (uploaded_by_account_id) REFERENCES accounts (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4;
+
 CREATE TABLE verification_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id CHAR(36) NOT NULL,
@@ -102,6 +122,17 @@ CREATE TABLE verification_requests (
     FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE RESTRICT,
   CONSTRAINT fk_verification_request_admin
     FOREIGN KEY (decided_by_admin_id) REFERENCES admin_accounts (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4;
+
+CREATE TABLE verification_request_files (
+  request_id BIGINT UNSIGNED NOT NULL,
+  protected_file_id BIGINT UNSIGNED NOT NULL,
+  evidence_kind VARCHAR(20) NOT NULL,
+  PRIMARY KEY (request_id, protected_file_id),
+  CONSTRAINT fk_verification_evidence_request
+    FOREIGN KEY (request_id) REFERENCES verification_requests (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_verification_evidence_file
+    FOREIGN KEY (protected_file_id) REFERENCES protected_files (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4;
 
 CREATE TABLE verification_request_events (
@@ -181,8 +212,10 @@ CREATE TABLE business_moderation_actions (
 
 Joint review must confirm the DB-E021 listing suspension field exists in the versioned Business foundation before applying an extension. Use canonical DB-E026 action history, Stage 1 projection only, and the approved post-publication action codes. Verify the expected version under lock, record the reason, update listing visibility where applicable and append audit atomically. Determine effects on listing discovery, interests and Deals together. For participant suspension, revoke active Participant sessions with the status update and audit. Restoration leaves those sessions revoked.
 
+For the account-first contract, Participant login and refresh must lock the same account row before creating, rotating or locking a session row. Refresh must re-read the credential-bound session after the account lock. Suspension then rechecks account status and version, revokes only unrevoked rows with that Participant account ID and appends the decision audit before commit. Verification follows account then request then event/audit ordering. The shared revocation adapter and concurrency tests require approval of this contract before either runtime is changed.
+
 ## Rate limits and runtime authorization
 
 Database Design ?18.5 places rate-limit state outside MySQL. Recommend a shared atomic TTL store with account and trusted-client-IP windows, atomic admission and failure accounting, bounded progressive delay, expiry cleanup and fail-closed behavior when the store is unavailable. The production store, trusted proxy rules, delay schedule and concurrency protocol require approval.
 
-Keep MySQL composition unmounted until the owner authorizes the environment, DB grants, schema application and production auth contracts. Require an exact review of the applied migration ledger, file checksums, constraints, authorized fixtures and rollback contingencies before enabling persistence. Provisioning and emergency recovery retain separate dual-approval requirements.
+Keep MySQL composition unmounted until the owner authorizes the environment, DB grants, schema application and production auth contracts. Use the [migration integration review](../database/migrations/README.md#participant-and-admin-integration-review) as the single joint review set. It specifies the target-specific plan digest, canonical registry and M04 gate. Require an exact review of the applied migration ledger, file checksums, constraints, authorized fixtures and rollback contingencies before enabling persistence. Provisioning and emergency recovery retain separate dual-approval requirements.

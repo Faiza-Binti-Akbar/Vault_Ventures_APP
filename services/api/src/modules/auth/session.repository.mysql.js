@@ -69,8 +69,8 @@ class MySqlSessionRepository {
         await connection.execute(
           `UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, UTC_TIMESTAMP(3)),
                   revoked_reason = COALESCE(revoked_reason, 'refresh_replay')
-            WHERE family_id = ?`,
-          [row.family_id],
+            WHERE family_id = ? AND account_id = ?`,
+          [row.family_id, row.account_id],
         );
         await connection.commit();
         return { status: 'replayed' };
@@ -84,13 +84,13 @@ class MySqlSessionRepository {
         `INSERT INTO auth_sessions
            (public_id, family_id, account_id, refresh_token_hash, issued_at, expires_at, device_label)
          SELECT ?, family_id, account_id, ?, UTC_TIMESTAMP(3), ?, device_label
-           FROM auth_sessions WHERE id = ?`,
-        [nextSessionId, nextRefreshTokenHash, expiresAt, row.id],
+           FROM auth_sessions WHERE id = ? AND account_id = ?`,
+        [nextSessionId, nextRefreshTokenHash, expiresAt, row.id, row.account_id],
       );
       await connection.execute(
         `UPDATE auth_sessions SET consumed_at = UTC_TIMESTAMP(3), replaced_by_id = ?
-          WHERE id = ?`,
-        [result.insertId, row.id],
+          WHERE id = ? AND account_id = ?`,
+        [result.insertId, row.id, row.account_id],
       );
       const [roles] = await connection.execute(
         `SELECT role_code FROM account_roles
@@ -139,7 +139,7 @@ class MySqlSessionRepository {
   async revokeSession(sessionId, reason = 'logout') {
     const [result] = await this.pool.execute(
       `UPDATE auth_sessions SET revoked_at = UTC_TIMESTAMP(3), revoked_reason = ?
-        WHERE public_id = ? AND revoked_at IS NULL`,
+        WHERE public_id = ? AND revoked_at IS NULL AND account_id IS NOT NULL`,
       [reason, sessionId],
     );
     return result.affectedRows > 0;

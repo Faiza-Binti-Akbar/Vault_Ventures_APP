@@ -11,6 +11,7 @@ const {
   createAdminVerificationQueueRouter,
 } = require('./modules/admin-verification-queue/admin-verification-queue.routes');
 const profileRouter = require('./modules/profiles/profile.routes');
+const { getProfileCatalog, getHeldRoles, changeRole } = require('./modules/profiles/profile.controller');
 const {
   getParticipant,
   participantAuth,
@@ -41,7 +42,11 @@ app.use(
   createAdminVerificationQueueRouter(),
 );
 app.get('/api/v1/me', participantAuth, getParticipant);
+app.get('/api/v1/me/roles', participantAuth, getHeldRoles);
+app.post('/api/v1/me/roles', participantAuth, changeRole(true));
+app.put('/api/v1/me/active-role', participantAuth, changeRole(false));
 app.use('/api/v1/me/profile', profileRouter);
+app.get('/api/v1/reference-data/:listCode', participantAuth, getProfileCatalog);
 
 app.use((req, res, next) => {
   next(new ApiError(404, 'NOT_FOUND', 'Route not found'));

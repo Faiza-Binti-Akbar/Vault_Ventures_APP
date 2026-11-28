@@ -30,6 +30,69 @@ in `schema_migrations` so an applied file is never silently rerun or edited.
 - Any migration that affects shared tables, contracts, or more than one owner's module requires review and coordination by both Alvi and Faiza before execution.
 - Migration authors must identify affected modules and coordinate dependent application changes. Ownership does not permit either developer to silently resolve a pending product or schema decision.
 
+## Participant and Admin integration review
+
+Bases: Alvi's Participant snapshot `56ed86c29fcfa45ff01945337f07745a0c7c7562` and Faiza's Admin checkpoint `955bf377660925f7925b9b2cf11e6b0ee85a75a6`. All nine tracked SQL files retain Alvi's published content, including the original M01–M04. The Admin account and persistence SQL drafts are outside this directory and do not add runner entries.
+
+Candidate execution order, after joint review and explicit authorization for the named database:
+
+1. Bootstrap candidate: `20261119160000_m01_legal_document_versions` → `20261119161000_m02_participant_accounts_roles_consents` → `20261120120000_m03_participant_auth_sessions`. A plan ending at M03 excludes the unresolved M04 path and still needs joint approval and separate execution authorization.
+2. Profile candidate: `20261122120000_m04_participant_profiles` → `20261128120000_participant_profile_catalog_schema` → `20261128120100_participant_profile_demo_catalog` (isolated demo only) → `20261128120200_participant_profile_photos` → `20261128120300_participant_active_role` → `20261128120400_participant_profile_m04_corrections`. This ordering describes the published batch. The demo role and photo scope still needs target-specific approval before use. For a verified ledger with M04 already applied, retain it and apply only the approved pending portion, including the correction. For an unapplied M04, see the decision below.
+3. After approval and assignment of immutable filenames: DB-E003 Admin identity → DB-E053 audit plus grants → Admin factors and recovery → DB-E005 extension after M03 and DB-E003 → account suspension version and its transactional audit/revocation integration. Provisioning and emergency recovery have distinct human approvals.
+4. DB-E017 protected file metadata → DB-E018 verification requests → DB-E019 evidence links and DB-E020 events. DB-E018/E020 depend on DB-E003 and M02; DB-E019 needs DB-E017 and DB-E018. Enable the combined verification workflow only when request, event, audit and authorized evidence paths are ready.
+5. DB-E021 Business foundation, including a reviewed listing suspension field → listing version extension → DB-E026 moderation history, with DB-E003 and audit already available. This stage depends on separate Business and moderation decisions.
+
+### Step 17.2 joint approval record
+
+**Status: pending.** The proposed fresh local batch targets only MariaDB 10.4.32 at `127.0.0.1:3306/vault_ventures_mobile`. It selects the eight numbered files in the checksum table below in that order. It preserves the original M04 and includes its forward correction in the same controlled batch. It excludes demo catalog data and all Admin draft SQL. The plan digest is `59c5d8b7b620e9baa62829cf0a82996605adfd24fb8d16c65f914541887d415d`.
+
+| Required record | Status and scope |
+| --- | --- |
+| Alvi joint technical review | **Pending.** Confirm the exact digest and target, M04 temporary state and correction, account/role relationships, single reference registry, and the shared dependency decisions below. Record reviewer, timestamp and approval reference. |
+| Faiza joint technical review | **Pending.** Confirm the same digest, target and boundaries. Confirm Admin routes remain fail-closed, the drafts are excluded, and the target will remain inaccessible to application traffic until verification. Record reviewer, timestamp and approval reference. |
+| Owner G-10 / DEC-055 execution authorization | **Pending.** After both reviews, explicitly authorize executing this exact digest on this target, with temporary M04, fresh-target preflight and zero application access. Record authorizer, timestamp, authorization reference and operator. This approval does not cover later Admin or shared migrations. |
+
+Before execution, the named operator records a restorable target backup, verifies the empty ledger and schema, confirms compatible engine and constraints, and confirms separate migration and runtime DB credentials. Stop all application access at the server or database boundary, including other processes using the same schema. Keep access disabled until ledger and physical checks confirm the eight selected migrations, the correction's two RESTRICT foreign keys and five widened decimal columns, and absence of demo seed history. On partial DDL failure, keep access disabled and return to joint review before retrying.
+
+#### Decisions for the joint reviewers
+
+| Shared entity or boundary | Decision to record before execution |
+| --- | --- |
+| DB-E009 reference_list_entries | Adopt Alvi's one registry, with unique `(list_code, value_code)`, stable code spelling, ordering, collation and active/retired semantics. Confirm taxonomy ownership and any real values under BE-DEC-10. Keep the published demo data restricted to the isolated demo plan. Non-demo catalog readiness and authorized data require a separate decision. |
+| DB-E001 accounts and DB-E002 account_roles | Preserve Participant identity and unique account/role enrollment. Review nullable `active_role_id` (only current memberships of the same account, enforced on Participant requests) alongside separate Admin `admin_status_version`. Agree account-row locking before dependent rows, verification tier transitions, and status/version semantics. Keep DB-E003 Admin identity separate, and confirm explicit Admin email collation and provisioning. |
+| DB-E005 auth_sessions | Decide G-03/G-05/OD-08/OD-11 and whether to extend M03 for opaque Admin sessions. If adopting the draft, require precisely one principal, validate nullable fields, unique hashes and CHECK/index support, keep Participant refresh replacement within the same owner/family, and keep Admin credential lookups, idle/absolute expiry, and revocation principal-scoped. The M03 self-FK alone does not enforce same owner/family. |
+| Participant suspension, revocation and restoration | Approve one account-first locking and concurrency contract shared with Participant session creation/rotation. Update status/version, revoke only the target account's unrevoked Participant sessions, and append audit in one transaction. Restoration leaves revoked sessions revoked. Establish stable reason codes and verify login/refresh/suspend races before enabling Admin persistence. |
+| DB-E018 verification_requests | Confirm Tier 1 statuses, row/version, reason exposure, UTC queue time and generated unique open key for pending/more-information per account/tier. Resolve resubmission after rejection (AD-DEC-02), reasons (AD-DEC-05), protected evidence (OD-05), and inventory (OD-10). |
+| DB-E020 verification_request_events | Confirm append-only actor XOR and treatment of any system actor, event transitions/reasons, and atomic account → request → event/audit ordering. Approving Tier 1, updating account tier and recording event/audit are one transaction. |
+| DB-E026 business_moderation_actions | Confirm DB-E021 listing/suspension columns, listing row version, reason/action allowlist and post-publication visibility impact on discovery, interests and Deals. DEC-031 and OD-10 remain open; do not infer pre-publication approval. |
+| DB-E053 audit_log_entries | Decide the draft's NOT NULL `target_type` versus the catalogue's nullable field, actor/target/public-reference mapping, explicit redaction allowlist, INSERT/SELECT-only writer/reader grants, viewer projection and retention/authorized purge (BE-DEC-14, AD-DEC-07). |
+| Execution and evidence | Alvi and Faiza review exact filenames/checksums, target database, engine/collation and generated-column/CHECK support, grants, preflight schema/history and backup/restore plan. Record explicit execution authorization, including resolving or explicitly scoping G-10/DEC-055. DDL may partially commit; inspect partial results before any retry. Run real MySQL compatibility and atomic transition tests only in the approved isolated target. |
+| Fresh M04 sequencing | Prefer a separately reviewed clean bootstrap for non-demo use. For a disposable loopback development target only, the reviewers may explicitly approve temporarily creating the original M04 constraints and decimals with **no application access** until the complete profile batch and correction are verified. A correction after failure or historical application does not authorize a fresh M04. |
+
+The M04 forward correction replaces the two experience cascades with RESTRICT and widens five nullable BDT columns to DECIMAL(18,2). The API retains the previous narrower input limit for compatibility. CK-10 is enforced at the Participant API with a locked read and transactional validation of partial ranges, as allowed by DB-AC-023. A database CHECK for other writers would require agreement and an existing-data preflight. The Participant session patch scopes logout and family replay updates to Participant rows; shared suspension delivery and the DB-E005 extension remain approval items.
+
+### Published SQL checksums for joint review
+
+| Order in Step 17.2 | Filename | SHA-256 (LF-normalized) |
+| --- | --- | --- |
+| 1 | 20261119160000_m01_legal_document_versions.sql | e736f46ec566843caa54af3d2c9ef5e462519e9a88f3437ad9c11603f37cabcb |
+| 2 | 20261119161000_m02_participant_accounts_roles_consents.sql | 0ce9ecf57e4f18e65ccbad48b2ecd2f024d6f49bfe55dd5ad0597a7d424ea405 |
+| 3 | 20261120120000_m03_participant_auth_sessions.sql | 4250df54a5f51b89c0814bbd9b8e2adbfc7a62486566dcc03bb91516021a1d8c |
+| 4 | 20261122120000_m04_participant_profiles.sql | 027101900186ac23c07dd50fc03aa42dd498142022e6aeba116a9ac004d8a4de |
+| 5 | 20261128120000_participant_profile_catalog_schema.sql | d8f7aae7e930674829c4d929dac4b08e7471640c7cff989d9aaa7a8d3d1b6278 |
+| Excluded | 20261128120100_participant_profile_demo_catalog.sql | 3c5b62c8f1f50c7fa8b77e1d40aa2a360589cd65ad0b0010303458baacf0fd9f |
+| 6 | 20261128120200_participant_profile_photos.sql | 6e81b432f58ef26c836034d6f13c7430a3183f723eeac1e7a607ba0f66ed3ca7 |
+| 7 | 20261128120300_participant_active_role.sql | 1bdb16ecdc7177d9edb6d6395fde4ef1933c5d00cdc732545f8cf0c26e31e3ad |
+| 8 | 20261128120400_participant_profile_m04_corrections.sql | af57d4e3e7e8f6cad2dc1932e6aa71e3a6da6be1082fbfec299100226857473e |
+
+### Read-only plan and execution gates
+
+- Run `npm.cmd run db:migrate:plan` from `services/api` to print the configured target, ordered versions, individual normalized SHA-256 checksums and plan digest. This command opens no database connection. Select an approved prefix with `MIGRATION_THROUGH` using the complete version name.
+- The runner excludes demo catalog SQL by default. The explicit `ALLOW_DEMO_CATALOG_MIGRATION=true` setting also requires `NODE_ENV=development`, a loopback database host and a dedicated name ending in `_demo`. A selected demo seed cannot be backfilled behind later applied versions.
+- To reproduce the Step 17.2 plan, use `NODE_ENV=development`, the exact target above, `MIGRATION_THROUGH=20261128120400_participant_profile_m04_corrections`, `ALLOW_TEMPORARY_M04=true`, `MIGRATION_REQUIRE_FRESH_TARGET=true` and `ALLOW_DEMO_CATALOG_MIGRATION=false`. Keep `ALLOW_MIGRATIONS=false` for planning.
+- The fresh-target gate permits only an empty ledger and no application tables or views. A fresh M04 also requires the correction in the same reviewed batch. Before applying, the operator must enforce the application access shutdown, set `MIGRATION_APPLICATION_ACCESS_DISABLED=true`, and turn off registration, session and profile persistence. Environment flags do not shut down other processes. The Participant Profile and catalog readiness checks require the correction ledger entry.
+- Only after humans approve the exact batch and target may the operator set `ALLOW_MIGRATIONS=true` and `MIGRATION_PLAN_SHA256` to the reviewed digest. Use `MIGRATION_DB_USER` and `MIGRATION_DB_PASSWORD` from a separate migration account. The runner verifies the existing ledger before issuing any DDL. Stop and inspect physical schema and ledger after any partial failure.
+
 ## Local MySQL connectivity check on Windows PowerShell
 
 The connectivity check reads local environment values, opens the reusable pool, runs only `SELECT 1`, and closes the pool. It never creates or changes a database.
