@@ -72,13 +72,16 @@ function businessView({ businessId, name, teaser, status, flagged, version, last
 }
 
 function createAdminOperationsRouter({
-  store, participants, unitOfWork, session, clock, auditRepository = store.auditRepository, authAuditEvents = () => [],
+  store, operations, participants, unitOfWork, session, clock,
+  auditRepository = store?.auditRepository ?? operations?.auditRepository,
+  authAuditEvents = () => [],
 }) {
   if (process.env.NODE_ENV === 'production') throw new Error('Admin operations are unavailable in production');
+  if (!store && !operations) throw new TypeError('An Admin operations repository is required');
   const router = express.Router();
 
-  async function authorize(req, permission, resource, write) {
-    const principal = await session.resolve(req);
+  async function authorize(req, permission, resource, write, transaction) {
+    const principal = await session.resolve(req, transaction);
     if (!principal) fault(401, 'UNAUTHENTICATED', 'Admin session required');
     if (principal.active !== true || principal.fullAdmin !== true || principal.mfaComplete !== true ||
         principal.reenrollmentRequired || !principal.adminId ||
@@ -86,7 +89,9 @@ function createAdminOperationsRouter({
       if (resource) missing();
       fault(403, 'FORBIDDEN', 'Admin access denied');
     }
-    if (write && !await session.verifyMutation(req, principal)) fault(403, 'FORBIDDEN', 'Request origin could not be verified');
+    if (write && !await session.verifyMutation(req, principal, transaction)) {
+      fault(403, 'FORBIDDEN', 'Request origin could not be verified');
+    }
     return principal.adminId;
   }
 
@@ -112,6 +117,15 @@ function createAdminOperationsRouter({
     const permission = business ? 'businesses:moderate' : 'participants:manage';
     const policy = (business ? businessActions : accountActions)[action];
     const target = business ? req.params.businessId : req.params.accountId;
+    if (operations) {
+      const input = {
+        adminId: actor, action, reason, expectedVersion, requestRef: req.requestId,
+        reauthorize: (transaction) => authorize(req, permission, true, true, transaction),
+      };
+      return business
+        ? operations.moderateBusiness({ ...input, businessId: target })
+        : operations.changeParticipantStatus({ ...input, accountId: target });
+    }
     return unitOfWork.run(async (tx) => {
       if (await authorize(req, permission, true, true) !== actor) fault(403, 'FORBIDDEN', 'Admin session changed');
       const records = business ? tx.admin.businesses : tx.admin.accounts;
@@ -156,10 +170,21 @@ function createAdminOperationsRouter({
 
   endpoint('get', '/businesses', 'businesses:read', (req) => {
     const input = query(req, ['page', 'limit']);
+    if (operations) {
+      const { page, limit } = pagination(input);
+      return operations.listBusinesses({ offset: (page - 1) * limit, limit: limit + 1 })
+        .then((rows) => ({ items: rows.slice(0, limit), page, hasNext: rows.length > limit }));
+    }
     return pageOf([...store.readAdminState().businesses.values()].map(businessView), input);
   });
   endpoint('get', '/businesses/:businessId', 'businesses:read', (req) => {
     query(req, []);
+    if (operations) {
+      return operations.findBusiness(req.params.businessId).then((row) => {
+        if (!row) missing();
+        return row;
+      });
+    }
     const row = store.readAdminState().businesses.get(req.params.businessId);
     if (!row) missing();
     return businessView(row);
@@ -169,8 +194,13 @@ function createAdminOperationsRouter({
     const input = query(req, ['q', 'event', 'targetType', 'from', 'to', 'page', 'limit']);
     const { from, to } = range(input);
     const search = (input.q ?? '').trim().toLowerCase();
-    if (search.length > 120 || (input.event && !/^AD-EVT-\d{3}$/.test(input.event)) ||
+    if ([...search].length > 120 || (input.event && !/^AD-EVT-\d{3}$/.test(input.event)) ||
         (input.targetType && !['admin', 'participant', 'business', 'verification'].includes(input.targetType))) invalid('Invalid audit filter.');
+    if (operations) {
+      const { page, limit } = pagination(input);
+      return operations.listAudit({ ...input, q: search, from, to, page, limit })
+        .then((rows) => ({ items: rows.slice(0, limit), page, hasNext: rows.length > limit }));
+    }
     const rows = [...authAuditEvents(), ...store.auditEvents()].reverse().map((entry) => ({
       event: entry.event, actor: entry.adminId ?? null, targetId: entry.targetId ?? entry.requestId ?? null,
       targetType: entry.targetType ?? 'verification', occurredAt: entry.occurredAt,
@@ -187,7 +217,10 @@ function createAdminOperationsRouter({
     const input = query(req, ['from', 'to']);
     const { from, to } = range(input, true);
     const summary = await participants.getParticipantSummary();
-    return { ...summary, verification: store.countDecisions(from, to) };
+    const verification = operations
+      ? await operations.countDecisions(from, to)
+      : store.countDecisions(from, to);
+    return { ...summary, verification };
   });
 
   return router;

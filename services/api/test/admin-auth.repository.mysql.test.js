@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
   MySqlAdminAccountRepository,
+  MySqlAdminSessionRepository,
   MySqlAdminUnitOfWork,
   createMySqlAdminPasswordVerificationService,
 } = require('../src/modules/admin-auth/admin-auth.repository.mysql');
@@ -49,6 +50,67 @@ test('Admin password domain accepts an injected MySQL lookup and audits only the
     adminId: 'test-admin',
     occurredAt,
   }]);
+});
+
+test('Admin sessions use only the Admin principal and store a binary credential digest', async () => {
+  const issuedAt = new Date('2026-11-28T10:00:00.000Z');
+  const hash = 'a1'.repeat(32);
+  const transaction = {
+    calls: [],
+    async execute(sql, params) {
+      this.calls.push({ sql, params });
+      if (this.calls.length === 1) return [[{ id: '9007199254740993', status: 'active', reenrollmentRequired: 0 }]];
+      return [{ insertId: '44', affectedRows: 1 }];
+    },
+  };
+  const repository = new MySqlAdminSessionRepository({ pool: {} });
+  const created = await repository.createSession({
+    adminId: 'admin-public-id',
+    credentialHash: hash,
+    issuedAt,
+    lastSeenAt: issuedAt,
+    absoluteExpiresAt: new Date('2026-11-28T18:00:00.000Z'),
+  }, transaction);
+  assert.match(created.id, /^[0-9a-f-]{36}$/);
+  assert.match(transaction.calls[0].sql, /FROM admin_accounts[\s\S]+FOR UPDATE/);
+  assert.match(transaction.calls[1].sql, /admin_account_id,[\s\S]+admin_credential_hash,[\s\S]+admin_last_seen_at/);
+  assert.match(transaction.calls[1].sql, /VALUES \(\?, NULL, NULL, NULL, \?, \?, \?, \?, \?\)/);
+  assert.deepEqual(transaction.calls[1].params.slice(1, 4), [
+    '9007199254740993', Buffer.from(hash, 'hex'), '2026-11-28 10:00:00.000',
+  ]);
+  await assert.rejects(repository.createSession({
+    adminId: 'admin-public-id', credentialHash: 'plaintext',
+    issuedAt, lastSeenAt: issuedAt, absoluteExpiresAt: issuedAt,
+  }, transaction), /SHA-256/);
+});
+
+test('Admin session validation locks Admin first and applies idle and absolute deadlines', async () => {
+  const at = new Date('2026-11-28T10:10:00.000Z');
+  const transaction = {
+    calls: [],
+    async execute(sql, params) {
+      this.calls.push({ sql, params });
+      if (this.calls.length === 1) return [[{ id: '7', status: 'active', reenrollmentRequired: 0 }]];
+      if (this.calls.length === 2) return [[{
+        lastSeenAt: new Date('2026-11-28T10:09:00.000Z'),
+        expiresAt: new Date('2026-11-28T18:00:00.000Z'),
+      }]];
+      return [{ affectedRows: 1 }];
+    },
+  };
+  const repository = new MySqlAdminSessionRepository({ pool: {} });
+  assert.equal(await repository.touchIfActiveAtomically({
+    sessionId: 'session-public-id',
+    adminId: 'admin-public-id',
+    at,
+    absoluteExpiresAt: new Date('2026-11-28T18:00:00.000Z'),
+  }, transaction), true);
+  assert.match(transaction.calls[0].sql, /FROM admin_accounts[\s\S]+FOR UPDATE/);
+  assert.match(transaction.calls[1].sql, /FROM auth_sessions[\s\S]+FOR UPDATE/);
+  assert.deepEqual(transaction.calls[2].params, [
+    '2026-11-28 10:10:00.000', 'session-public-id', '7',
+  ]);
+  await assert.rejects(repository.findByCredentialHash('not-a-digest'), /SHA-256/);
 });
 
 function transactionFixture({ beginError, rollbackError } = {}) {

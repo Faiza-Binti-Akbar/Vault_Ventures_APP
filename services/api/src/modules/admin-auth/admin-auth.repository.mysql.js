@@ -1,9 +1,47 @@
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { createAdminPasswordVerificationService, RECOVERY_CODE_COUNT } = require('./admin-auth.domain');
 
 const utc = (date) => date.toISOString().replace('T', ' ').replace('Z', '');
+const ADMIN_SESSION_IDLE_MS = 15 * 60 * 1000;
+
+function credentialHashBytes(value) {
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) {
+    throw new TypeError('Admin session credential hash must be a SHA-256 digest');
+  }
+  return Buffer.from(value, 'hex');
+}
+
+function sessionDate(value, name) {
+  const date = value instanceof Date
+    ? value
+    : new Date(typeof value === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/.test(value)
+      ? value.replace(' ', 'T') + 'Z'
+      : value);
+  if (!Number.isFinite(date.getTime())) throw new TypeError(`Invalid ${name}`);
+  return date;
+}
+
+function mysqlDate(value, name) {
+  return utc(sessionDate(value, name));
+}
+
+function absoluteDate(value) {
+  return sessionDate(value, 'session expiry');
+}
+
+function idleExpiry(lastSeenAt, expiresAt) {
+  return new Date(Math.min(
+    sessionDate(lastSeenAt, 'last seen').getTime() + ADMIN_SESSION_IDLE_MS,
+    absoluteDate(expiresAt).getTime(),
+  ));
+}
 
 async function lockActiveAccount(transaction, adminId) {
+  const account = await lockAccount(transaction, adminId);
+  return account?.status === 'active' ? account : null;
+}
+
+async function lockAccount(transaction, adminId) {
   const [[account]] = await transaction.execute(
     `SELECT CAST(id AS CHAR) AS id, status, totp_reenrollment_required AS reenrollmentRequired
        FROM admin_accounts
@@ -11,7 +49,7 @@ async function lockActiveAccount(transaction, adminId) {
       FOR UPDATE`,
     [adminId],
   );
-  return account?.status === 'active' ? account : null;
+  return account ?? null;
 }
 
 function factorBinding(factorId) {
@@ -207,6 +245,128 @@ class MySqlAdminRecoveryCodeRepository {
   }
 }
 
+class MySqlAdminSessionRepository {
+  constructor({ pool }) {
+    this.pool = pool;
+  }
+
+  async createSession({ adminId, credentialHash, issuedAt, lastSeenAt, absoluteExpiresAt }, transaction) {
+    const hash = credentialHashBytes(credentialHash);
+    const account = await lockActiveAccount(transaction, adminId);
+    if (!account) return null;
+    const id = randomUUID();
+    await transaction.execute(
+      `INSERT INTO auth_sessions
+         (public_id, family_id, account_id, refresh_token_hash, admin_account_id,
+          admin_credential_hash, admin_last_seen_at, issued_at, expires_at)
+       VALUES (?, NULL, NULL, NULL, ?, ?, ?, ?, ?)`,
+      [id, account.id, hash, mysqlDate(lastSeenAt, 'last seen'),
+        mysqlDate(issuedAt, 'issued at'), mysqlDate(absoluteExpiresAt, 'absolute expiry')],
+    );
+    return { id };
+  }
+
+  async findByCredentialHash(credentialHash) {
+    const [rows] = await this.pool.execute(
+      `SELECT s.public_id AS id, a.public_id AS adminId,
+              DATE_FORMAT(s.admin_last_seen_at, '%Y-%m-%d %H:%i:%s.%f') AS lastSeenAt,
+              DATE_FORMAT(s.expires_at, '%Y-%m-%d %H:%i:%s.%f') AS absoluteExpiresAt,
+              CASE WHEN s.revoked_at IS NULL THEN NULL
+                   ELSE DATE_FORMAT(s.revoked_at, '%Y-%m-%d %H:%i:%s.%f') END AS revokedAt
+         FROM auth_sessions s
+         JOIN admin_accounts a ON a.id = s.admin_account_id
+        WHERE s.admin_credential_hash = ? AND s.admin_account_id IS NOT NULL
+        LIMIT 2`,
+      [credentialHashBytes(credentialHash)],
+    );
+    if (rows.length > 1) throw new Error('Admin session credential is not unique');
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      ...row,
+      lastSeenAt: sessionDate(row.lastSeenAt, 'last seen'),
+      absoluteExpiresAt: absoluteDate(row.absoluteExpiresAt),
+      idleExpiresAt: idleExpiry(row.lastSeenAt, row.absoluteExpiresAt),
+      revokedAt: row.revokedAt === null ? null : sessionDate(row.revokedAt, 'revocation time'),
+    };
+  }
+
+  async touchIfActiveAtomically({
+    sessionId, adminId, at, absoluteExpiresAt,
+  }, transaction) {
+    const account = await lockActiveAccount(transaction, adminId);
+    if (!account) return false;
+    const timestamp = mysqlDate(at, 'session activity');
+    const [[session]] = await transaction.execute(
+      `SELECT DATE_FORMAT(admin_last_seen_at, '%Y-%m-%d %H:%i:%s.%f') AS lastSeenAt,
+              DATE_FORMAT(expires_at, '%Y-%m-%d %H:%i:%s.%f') AS expiresAt
+         FROM auth_sessions
+        WHERE public_id = ? AND admin_account_id = ?
+          AND admin_credential_hash IS NOT NULL AND revoked_at IS NULL
+        LIMIT 1 FOR UPDATE`,
+      [sessionId, account.id],
+    );
+    if (!session) return false;
+    const expiresAt = sessionDate(session.expiresAt, 'session expiry');
+    const lastSeenAt = sessionDate(session.lastSeenAt, 'last seen');
+    const nowAt = sessionDate(at, 'session activity');
+    if (expiresAt.getTime() !== absoluteDate(absoluteExpiresAt).getTime() ||
+        expiresAt <= nowAt || lastSeenAt.getTime() + ADMIN_SESSION_IDLE_MS <= nowAt.getTime()) return false;
+    if (lastSeenAt < nowAt) {
+      const [result] = await transaction.execute(
+        `UPDATE auth_sessions SET admin_last_seen_at = ?
+          WHERE public_id = ? AND admin_account_id = ? AND revoked_at IS NULL`,
+        [timestamp, sessionId, account.id],
+      );
+      return result.affectedRows === 1;
+    }
+    return true;
+  }
+
+  async revokeSession({ sessionId, revokedAt, reason }, transaction) {
+    if (typeof reason !== 'string' || !reason.length || reason.length > 40) {
+      throw new TypeError('Invalid Admin session revocation reason');
+    }
+    const [rows] = await transaction.execute(
+      `SELECT admin_account_id AS adminAccountId
+         FROM auth_sessions
+        WHERE public_id = ? AND admin_account_id IS NOT NULL
+        LIMIT 1`,
+      [sessionId],
+    );
+    const accountId = rows[0]?.adminAccountId;
+    if (accountId === undefined) return false;
+    const [[account]] = await transaction.execute(
+      'SELECT id FROM admin_accounts WHERE id = ? FOR UPDATE',
+      [accountId],
+    );
+    if (!account) return false;
+    const [result] = await transaction.execute(
+      `UPDATE auth_sessions
+          SET revoked_at = ?, revoked_reason = ?
+        WHERE public_id = ? AND admin_account_id = ? AND revoked_at IS NULL`,
+      [mysqlDate(revokedAt, 'revocation time'), reason, sessionId, account.id],
+    );
+    return result.affectedRows === 1;
+  }
+
+  async revokeAllForAdmin({ adminId, revokedAt, reason }, transaction) {
+    if (typeof reason !== 'string' || !reason.length || reason.length > 40) {
+      throw new TypeError('Invalid Admin session revocation reason');
+    }
+    const account = await lockAccount(transaction, adminId);
+    if (!account) return 0;
+    const [result] = await transaction.execute(
+      `UPDATE auth_sessions
+          SET revoked_at = ?, revoked_reason = ?
+        WHERE admin_account_id = ? AND admin_credential_hash IS NOT NULL
+          AND revoked_at IS NULL`,
+      [mysqlDate(revokedAt, 'revocation time'), reason, account.id],
+    );
+    return result.affectedRows;
+  }
+}
+
 class MySqlAdminUnitOfWork {
   constructor({ pool }) {
     this.pool = pool;
@@ -256,6 +416,7 @@ module.exports = {
   MySqlAdminAccountRepository,
   MySqlAdminTotpRepository,
   MySqlAdminRecoveryCodeRepository,
+  MySqlAdminSessionRepository,
   MySqlAdminUnitOfWork,
   createMySqlAdminPasswordVerificationService,
 };

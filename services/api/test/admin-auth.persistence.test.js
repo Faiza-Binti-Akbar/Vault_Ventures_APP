@@ -119,13 +119,15 @@ test('recovery replacement serializes under account lock and binds precisely ten
   assert.match(claim.calls[1].sql, /consumed_at IS NULL AND revoked_at IS NULL/);
 });
 
-test('re-enrollment invalidates the factor and recovery composition requires transactional session revocation', async () => {
+test('re-enrollment invalidates the factor and session dependencies must be injected as a pair', async () => {
   const txn = sqlFixture([[active], { affectedRows: 1 }, { affectedRows: 1 }]);
   const repository = new MySqlAdminAccountRepository({ pool: {} });
   assert.equal(await repository.setTotpReenrollmentRequiredAtomically({ adminId }, txn), true);
   assert.match(txn.calls[1].sql, /reenrollment_required = TRUE/);
   assert.match(txn.calls[2].sql, /DELETE FROM admin_totp_factors/);
-  assert.throws(() => createMySqlAdminSecurity({}), /Transactional session revocation/);
+  assert.throws(() => createMySqlAdminSecurity({
+    sessionCredentialGenerator: { generate: async () => 'unused' },
+  }), /Both Admin session credential dependencies/);
 });
 
 test('MySQL recovery runs consumption, re-enrollment, session revocation and audit on one transaction', async () => {
@@ -157,6 +159,43 @@ test('MySQL recovery runs consumption, re-enrollment, session revocation and aud
     consumed: true, requiresTotpReenrollment: true,
   });
   assert.deepEqual(steps, ['begin', 'revoke', 'audit', 'commit', 'release']);
+});
+
+test('MySQL recovery defaults to Admin-only session revocation on the recovery transaction', async () => {
+  const { provider } = keyFixture();
+  const pool = sqlFixture([
+    [{ id: adminId, status: 'active', totpReenrollmentRequired: 0 }],
+    [{ codeHash: 'fixture-hash' }],
+  ]);
+  const tx = sqlFixture([
+    [active], { affectedRows: 1 },
+    [active], { affectedRows: 1 }, { affectedRows: 1 },
+    [active], { affectedRows: 2 },
+  ]);
+  const steps = [];
+  const connection = {
+    ...tx,
+    beginTransaction: async () => steps.push('begin'),
+    commit: async () => steps.push('commit'),
+    release: () => steps.push('release'),
+  };
+  const security = createMySqlAdminSecurity({
+    pool: { ...pool, getConnection: async () => connection },
+    auditRepository: { async record(_event, actual) {
+      assert.equal(actual, connection);
+      steps.push('audit');
+    } },
+    clock: { now: () => date }, dummyPasswordHash: 'unused-fixture',
+    keyProvider: provider, totpVerifier: { verify: async () => null },
+    recoveryCodeGenerator: { generate: () => 'unused-fixture' },
+    recoveryCodeHasher: { hash: async () => 'fixture-hash', verify: async () => true },
+  });
+  assert.deepEqual(await security.recovery.consume({ adminId, code: 'fixture-code' }), {
+    consumed: true, requiresTotpReenrollment: true,
+  });
+  assert.match(tx.calls[5].sql, /WHERE public_id = \?[\s\S]+FOR UPDATE/);
+  assert.match(tx.calls[6].sql, /WHERE admin_account_id = \?[\s\S]+revoked_at IS NULL/);
+  assert.deepEqual(steps, ['begin', 'audit', 'commit', 'release']);
 });
 
 test('MySQL TOTP composition binds a verified code to its factor and audits a stale claim', async () => {
