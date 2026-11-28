@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { router, useSegments } from 'expo-router';
-import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import {
   type AuthSession,
@@ -19,6 +19,7 @@ type AuthContextValue = {
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   authenticatedFetch(path: string, init?: RequestInit): Promise<Response>;
+  syncParticipantRoles(accountId: string, roles: ParticipantAccount['roles']): void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -34,6 +35,7 @@ async function clearSession() {
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession>();
   const [restoring, setRestoring] = useState(true);
+  const renewal = useRef<{ token: string; promise: Promise<AuthSession> } | null>(null);
   const segments = useSegments();
 
   useEffect(() => {
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   async function signIn(email: string, password: string) {
     const next = await loginParticipant(email, password);
     await saveSession(next);
+    renewal.current = null;
     setSession(next);
   }
 
@@ -87,34 +90,55 @@ export function AuthProvider({ children }: PropsWithChildren) {
         }
       }
     } finally {
+      renewal.current = null;
       await clearSession();
       setSession(undefined);
     }
   }
 
+  const accessToken = session?.accessToken;
+  const refreshToken = session?.refreshToken;
   const authenticatedFetch = useCallback(async (path: string, init: RequestInit = {}) => {
-    if (!session) throw new Error('Authentication is required.');
+    if (!accessToken || !refreshToken) throw new Error('Authentication is required.');
     const send = (accessToken: string) => fetch(path, {
       ...init,
       headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
     });
-    let response = await send(session.accessToken);
+    const response = await send(accessToken);
     if (response.status !== 401) return response;
-    try {
-      const renewed = await refreshParticipant(session.refreshToken);
-      await saveSession(renewed);
-      setSession(renewed);
-      response = await send(renewed.accessToken);
-      return response;
-    } catch (error) {
-      await clearSession();
-      setSession(undefined);
-      throw error;
+    if (renewal.current?.token !== refreshToken) {
+      const rotate = async () => {
+        try {
+          const renewed = await refreshParticipant(refreshToken);
+          if (renewal.current?.token === refreshToken) {
+            await saveSession(renewed);
+            setSession((current) => current?.refreshToken === refreshToken ? renewed : current);
+          }
+          return renewed;
+        } catch (error) {
+          if (renewal.current?.token === refreshToken) {
+            await clearSession();
+            setSession((current) => current?.refreshToken === refreshToken ? undefined : current);
+          }
+          throw error;
+        }
+      };
+      renewal.current = { token: refreshToken, promise: rotate() };
     }
-  }, [session]);
+    const renewed = await renewal.current.promise;
+    return send(renewed.accessToken);
+  }, [accessToken, refreshToken]);
+
+  const syncParticipantRoles = useCallback((accountId: string, roles: ParticipantAccount['roles']) => {
+    setSession((current) => {
+      if (!current || current.account.accountId !== accountId ||
+          current.account.roles.join(',') === roles.join(',')) return current;
+      return { ...current, account: { ...current.account, roles } };
+    });
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ account: session?.account, restoring, signIn, signOut, authenticatedFetch }}>
+    <AuthContext.Provider value={{ account: session?.account, restoring, signIn, signOut, authenticatedFetch, syncParticipantRoles }}>
       {children}
     </AuthContext.Provider>
   );

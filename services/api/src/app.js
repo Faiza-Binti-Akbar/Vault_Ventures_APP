@@ -7,6 +7,7 @@ const { ApiError } = require('./middleware/api-error');
 const { errorHandler } = require('./middleware/error-handler');
 const authRouter = require('./modules/auth/auth.routes');
 const profileRouter = require('./modules/profiles/profile.routes');
+const { getProfileCatalog, getHeldRoles, changeRole } = require('./modules/profiles/profile.controller');
 const {
   getParticipant,
   participantAuth,
@@ -32,7 +33,11 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/v1/auth', authRouter);
 app.get('/api/v1/me', participantAuth, getParticipant);
+app.get('/api/v1/me/roles', participantAuth, getHeldRoles);
+app.post('/api/v1/me/roles', participantAuth, changeRole(true));
+app.put('/api/v1/me/active-role', participantAuth, changeRole(false));
 app.use('/api/v1/me/profile', profileRouter);
+app.get('/api/v1/reference-data/:listCode', participantAuth, getProfileCatalog);
 
 app.use((req, res, next) => {
   next(new ApiError(404, 'NOT_FOUND', 'Route not found'));

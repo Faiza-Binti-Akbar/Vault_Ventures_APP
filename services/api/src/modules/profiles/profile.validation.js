@@ -1,4 +1,5 @@
 const { ApiError } = require('../../middleware/api-error');
+const { normalizeSelections } = require('./profile.catalog');
 
 const COMMON = new Set(['displayName', 'bio', 'experiences']);
 const ROLE_FIELDS = {
@@ -6,10 +7,12 @@ const ROLE_FIELDS = {
   investor: new Set([
     'displayName', 'bio', 'investorType', 'availableAmount', 'minAmount',
     'maxAmount', 'locationPreference', 'involvementLevel',
+    'industries', 'stagePreference', 'riskPreference',
   ]),
   professional: new Set([
     ...COMMON, 'availabilityHoursPerWeek', 'availableFrom', 'compensationType',
     'compensationMin', 'compensationMax', 'equityPct',
+    'skills',
   ]),
 };
 
@@ -25,6 +28,29 @@ function optionalDecimal(value, field, fields, max = 9999999999999.99) {
   if (typeof value !== 'string' || !/^\d+(\.\d{1,2})?$/.test(value) || Number(value) > max) {
     fields.push(fieldError(field, `${field} must be a non-negative decimal with at most two decimal places.`));
   }
+}
+
+function validateProfileRange(role, input, stored = {}) {
+  const pair = role === 'investor' ? ['minAmount', 'maxAmount', 'min_amount', 'max_amount']
+    : role === 'professional' ? ['compensationMin', 'compensationMax', 'compensation_min', 'compensation_max']
+    : null;
+  if (!pair) return;
+  const [minKey, maxKey, minColumn, maxColumn] = pair;
+  if (!Object.hasOwn(input, minKey) && !Object.hasOwn(input, maxKey)) return;
+  const min = Object.hasOwn(input, minKey) ? input[minKey] : stored[minColumn];
+  const max = Object.hasOwn(input, maxKey) ? input[maxKey] : stored[maxColumn];
+  if (min != null && min !== '' && max != null && max !== '' && Number(min) > Number(max)) {
+    const field = Object.hasOwn(input, maxKey) ? maxKey : minKey;
+    throw new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed', [
+      fieldError(field, 'Minimum must not exceed maximum.'),
+    ]);
+  }
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 function experiences(value, professional, fields) {
   if (value === undefined) return;
@@ -63,26 +89,25 @@ function validateProfileInput(role, body) {
   Object.keys(body).filter((key) => !allowed.has(key)).forEach((key) => fields.push(fieldError(key, 'Unknown field.')));
   optionalText(body.displayName, 'displayName', fields, 120);
   optionalText(body.bio, 'bio', fields, 5000);
-  if (body.displayName !== undefined && body.displayName !== null && !body.displayName.trim()) fields.push(fieldError('displayName', 'Display name cannot be empty.'));
+  if (typeof body.displayName === 'string' && !body.displayName.trim()) fields.push(fieldError('displayName', 'Display name cannot be empty.'));
   if (role === 'founder') experiences(body.experiences, false, fields);
   if (role === 'investor') {
     if (body.investorType !== undefined && body.investorType !== null && !['large', 'small_micro'].includes(body.investorType)) fields.push(fieldError('investorType', 'Investor type must be large or small_micro.'));
     ['availableAmount', 'minAmount', 'maxAmount'].forEach((key) => optionalDecimal(body[key], key, fields));
     optionalText(body.locationPreference, 'locationPreference', fields, 160);
     optionalText(body.involvementLevel, 'involvementLevel', fields, 40);
-    if (body.minAmount && body.maxAmount && Number(body.minAmount) > Number(body.maxAmount)) fields.push(fieldError('maxAmount', 'Maximum amount must be at least the minimum amount.'));
   }
   if (role === 'professional') {
     experiences(body.experiences, true, fields);
     if (body.availabilityHoursPerWeek !== undefined && body.availabilityHoursPerWeek !== null && (!Number.isInteger(body.availabilityHoursPerWeek) || body.availabilityHoursPerWeek < 0 || body.availabilityHoursPerWeek > 168)) fields.push(fieldError('availabilityHoursPerWeek', 'Availability must be 0 to 168 whole hours.'));
-    if (body.availableFrom !== undefined && body.availableFrom !== null && !/^\d{4}-\d{2}-\d{2}$/.test(body.availableFrom)) fields.push(fieldError('availableFrom', 'Available-from date must use YYYY-MM-DD.'));
+    if (body.availableFrom !== undefined && body.availableFrom !== null && !validDate(body.availableFrom)) fields.push(fieldError('availableFrom', 'Enter a valid calendar date in YYYY-MM-DD format.'));
     if (body.compensationType !== undefined && body.compensationType !== null && !['salary', 'equity', 'hybrid'].includes(body.compensationType)) fields.push(fieldError('compensationType', 'Compensation type must be salary, equity, or hybrid.'));
     ['compensationMin', 'compensationMax'].forEach((key) => optionalDecimal(body[key], key, fields));
     optionalDecimal(body.equityPct, 'equityPct', fields, 100);
-    if (body.compensationMin && body.compensationMax && Number(body.compensationMin) > Number(body.compensationMax)) fields.push(fieldError('compensationMax', 'Maximum compensation must be at least the minimum compensation.'));
   }
   if (fields.length) throw new ApiError(400, 'VALIDATION_FAILED', 'Request validation failed', fields);
-  return body;
+  validateProfileRange(role, body);
+  return normalizeSelections(body);
 }
 
-module.exports = { validateProfileInput };
+module.exports = { validateProfileInput, validateProfileRange };

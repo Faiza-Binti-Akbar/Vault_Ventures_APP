@@ -43,6 +43,11 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261119161000_m02_participant_accounts_roles_consents',
       '20261120120000_m03_participant_auth_sessions',
       '20261122120000_m04_participant_profiles',
+      '20261128120000_participant_profile_catalog_schema',
+      '20261128120100_participant_profile_demo_catalog',
+      '20261128120200_participant_profile_photos',
+      '20261128120300_participant_active_role',
+      '20261128120400_participant_profile_m04_corrections',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -52,6 +57,10 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
   assert.match(migrations[2].sql, /CREATE TABLE auth_sessions/);
   assert.match(migrations[3].sql, /CREATE TABLE founder_profiles/);
   assert.doesNotMatch(migrations[3].sql, /CREATE TABLE (admin|deal)/i);
+  const correction = migrations.find(({ version }) => version === '20261128120400_participant_profile_m04_corrections').sql;
+  assert.equal((correction.match(/ON DELETE RESTRICT ON UPDATE RESTRICT/g) ?? []).length, 2);
+  assert.equal((correction.match(/DECIMAL\(18,2\)/g) ?? []).length, 5);
+  assert.doesNotMatch(correction, /ON DELETE CASCADE/i);
 });
 
 test('migration history prevents silent reruns', async () => {
@@ -60,12 +69,12 @@ test('migration history prevents silent reruns', async () => {
   const logs = [];
 
   await runMigrations({ connection, migrations, log: (message) => logs.push(message) });
-  assert.equal(connection.migrationSql.length, 4);
-  assert.equal(connection.applied.size, 4);
+  assert.equal(connection.migrationSql.length, migrations.length);
+  assert.equal(connection.applied.size, migrations.length);
 
   await runMigrations({ connection, migrations, log: (message) => logs.push(message) });
-  assert.equal(connection.migrationSql.length, 4);
-  assert.equal(logs.filter((message) => message.startsWith('Already applied')).length, 4);
+  assert.equal(connection.migrationSql.length, migrations.length);
+  assert.equal(logs.filter((message) => message.startsWith('Already applied')).length, migrations.length);
 });
 
 test('changed checksum for an applied migration fails closed', async () => {

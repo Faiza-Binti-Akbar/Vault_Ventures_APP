@@ -1,14 +1,25 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
 import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
+import { getMyProfile, type ParticipantProfile } from '../services/profileApi';
 import { colors, radius } from '../theme';
 
 export default function HomeScreen() {
-  const { account, signOut } = useAuth();
+  const { account, authenticatedFetch, signOut } = useAuth();
+  const [completion, setCompletion] = useState<ParticipantProfile['completeness']>();
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setCompletion(undefined);
+    void getMyProfile(authenticatedFetch)
+      .then((profile) => { if (active) setCompletion(profile.completeness); })
+      .catch(() => { if (active) setCompletion(undefined); });
+    return () => { active = false; };
+  }, [authenticatedFetch]));
 
   return (
     <AuthShell
@@ -23,6 +34,11 @@ export default function HomeScreen() {
           Roles: {account?.roles.join(', ') || 'None'} · Tier {account?.verificationTier ?? 0}
         </Text>
       </View>
+      {completion?.calculationStatus === 'demo' ? <View style={styles.card}>
+        <Text style={styles.label}>DEMO PROFILE COMPLETION · {completion.percentage}%</Text>
+        {completion.percentage < 20 ? completion.missing.map((item) => <Text key={item} style={styles.meta}>• {item}</Text>) : null}
+        {completion.missing.length ? <Button label="Complete profile" variant="secondary" onPress={() => router.push('/edit-profile')} /> : null}
+      </View> : null}
       <Notice
         tone="demo"
         title="Non-production session"

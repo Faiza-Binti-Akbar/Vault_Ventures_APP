@@ -1,5 +1,6 @@
 const { ApiError } = require('../../middleware/api-error');
 const { validateProfileInput } = require('./profile.validation');
+const { demoCompletion } = require('./profile.completion');
 
 function dateOnly(value) {
   if (!value) return null;
@@ -13,18 +14,23 @@ function dateOnly(value) {
   return null;
 }
 
-function responseShape(role, row) {
+function responseShape(role, row, demoEnabled = false) {
   const p = row.profile;
   const common = { displayName: row.displayName, bio: p?.bio ?? null };
   let profileFields = common;
   if (role === 'founder') profileFields = { ...common, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, durationMonths: e.duration_months })) };
   if (role === 'investor') profileFields = { ...common, investorType: p?.investor_type ?? null, availableAmount: p?.available_amount ?? null, minAmount: p?.min_amount ?? null, maxAmount: p?.max_amount ?? null, locationPreference: p?.location_preference ?? null, involvementLevel: p?.involvement_level ?? null };
   if (role === 'professional') profileFields = { ...common, availabilityHoursPerWeek: p?.availability_hours_per_week ?? null, availableFrom: dateOnly(p?.available_from), compensationType: p?.compensation_type ?? null, compensationMin: p?.compensation_min ?? null, compensationMax: p?.compensation_max ?? null, equityPct: p?.equity_pct ?? null, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, organisation: e.organisation, durationMonths: e.duration_months })) };
-  return { roleCode: role, profileFields, completeness: { calculationStatus: 'pending_definition', percentage: null } };
+  const fields = { ...profileFields, ...row.selections };
+  const completeness = demoEnabled ? demoCompletion(role, fields) : { calculationStatus: 'pending_definition', percentage: null };
+  return { roleCode: role, profileFields: fields, completeness };
 }
 
 class ProfileService {
-  constructor(repository) { this.repository = repository; }
+  constructor(repository, { demoCompletionEnabled = false } = {}) {
+    this.repository = repository;
+    this.demoCompletionEnabled = demoCompletionEnabled;
+  }
   async context(accountDbId) {
     if (!(await this.repository.assertReady())) throw new ApiError(503, 'PROFILE_SCHEMA_REQUIRED', 'Participant profiles are unavailable until the reviewed profile migration is explicitly applied');
     const roles = await this.repository.resolveSoleRole(accountDbId);
@@ -35,13 +41,14 @@ class ProfileService {
   }
   async get(accountDbId) {
     const { accountRoleId, role } = await this.context(accountDbId);
-    return responseShape(role, await this.repository.getProfile(accountDbId, accountRoleId, role));
+    return responseShape(role, await this.repository.getProfile(accountDbId, accountRoleId, role), this.demoCompletionEnabled);
   }
-  async update(accountDbId, body) {
+  async update(accountDbId, body, expectedRole) {
     const { accountRoleId, role } = await this.context(accountDbId);
+    if (expectedRole !== undefined && expectedRole !== role) throw new ApiError(409, 'ACTIVE_ROLE_CHANGED', 'Your active role changed. Reopen the profile before saving.');
     const input = validateProfileInput(role, body);
     await this.repository.updateProfile({ accountDbId, accountRoleId, role, input });
-    return this.get(accountDbId);
+    return responseShape(role, await this.repository.getProfile(accountDbId, accountRoleId, role), this.demoCompletionEnabled);
   }
 }
 

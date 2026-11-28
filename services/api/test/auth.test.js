@@ -109,6 +109,27 @@ test('participant profile endpoint requires authentication', async () => {
   assert.match(payload.meta.requestId, /^req_/);
 });
 
+test('photo retrieval, upload and deletion reject anonymous requests', async () => {
+  for (const method of ['GET', 'PUT', 'DELETE']) {
+    const response = await fetch(`${baseUrl}/api/v1/me/profile/photo`, { method });
+    assert.equal(response.status, 401);
+  }
+});
+
+test('held roles cannot be read without participant authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/me/roles?accountId=another-account`);
+  assert.equal(response.status, 401);
+});
+
+test('enrollment and role switching both require participant authentication', async () => {
+  for (const [method, route] of [['POST', 'roles'], ['PUT', 'active-role']]) {
+    const response = await fetch(`${baseUrl}/api/v1/me/${route}`, {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roleCode: 'investor' }),
+    });
+    assert.equal(response.status, 401);
+  }
+});
+
 test('registration rejects a missing email', async () => {
   const result = await post('/api/v1/auth/register', {
     password: 'synthetic-test-value',

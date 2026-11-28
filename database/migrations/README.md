@@ -30,6 +30,34 @@ in `schema_migrations` so an applied file is never silently rerun or edited.
 - Any migration that affects shared tables, contracts, or more than one owner's module requires review and coordination by both Alvi and Faiza before execution.
 - Migration authors must identify affected modules and coordinate dependent application changes. Ownership does not permit either developer to silently resolve a pending product or schema decision.
 
+## Participant and Admin integration review
+
+Bases: Participant M01–M04 at `ea6b6f5ff18a0882857e2c2f59dad369d239d924` and Faiza's Admin snapshot `955bf377660925f7925b9b2cf11e6b0ee85a75a6`. The snapshots contain identical M01–M04 and runner files. The Admin account and persistence SQL drafts are outside this directory and do not add runner entries.
+
+Candidate execution order, after joint review and explicit authorization for the named database:
+
+1. Verify M01 → M02 → M03 → M04 and their history/checksums. An existing database with those migrations already applied must retain that history.
+2. On the local demo only: `20261128120000_participant_profile_catalog_schema` → `20261128120100_participant_profile_demo_catalog` → `20261128120200_participant_profile_photos` → `20261128120300_participant_active_role` → `20261128120400_participant_profile_m04_corrections`. The current runner discovers every timestamped SQL file, including the demo seed. A non-demo execution manifest must be agreed separately.
+3. After approval and assignment of immutable filenames: DB-E003 Admin identity → DB-E053 audit plus grants → Admin factors and recovery → DB-E005 extension after M03 and DB-E003 → account suspension version and its transactional audit/revocation integration. Provisioning and emergency recovery have distinct human approvals.
+4. DB-E017 protected file metadata → DB-E018 verification requests → DB-E019 evidence links and DB-E020 events. DB-E018/E020 depend on DB-E003 and M02; DB-E019 needs DB-E017 and DB-E018. Enable the combined verification workflow only when request, event, audit and authorized evidence paths are ready.
+5. DB-E021 Business foundation, including a reviewed listing suspension field → listing version extension → DB-E026 moderation history, with DB-E003 and audit already available. This stage depends on separate Business and moderation decisions.
+
+### Joint decisions still open
+
+| Shared entity or boundary | Decision to record before execution |
+| --- | --- |
+| DB-E009 reference_list_entries | Adopt one registry, with unique `(list_code, value_code)`, stable code spelling, ordering, collation and active/retired semantics. Agree the five demo catalogs and ownership of shared values under BE-DEC-10. Admin consumers should reuse this registry. Agree how to keep demo seeds out of non-demo environments. |
+| DB-E001 accounts and DB-E002 account_roles | Preserve Participant identity and unique account/role enrollment. Review nullable `active_role_id` (only current memberships of the same account, enforced on Participant requests) alongside separate Admin `admin_status_version`. Agree account-row locking before dependent rows, verification tier transitions, and status/version semantics. Keep DB-E003 Admin identity separate, and confirm explicit Admin email collation and provisioning. |
+| DB-E005 auth_sessions | Decide G-03/G-05/OD-08/OD-11 and whether to extend M03 for opaque Admin sessions. If adopting the draft, require precisely one principal, validate nullable fields, unique hashes and CHECK/index support, keep Participant refresh replacement within the same owner/family, and keep Admin credential lookups, idle/absolute expiry, and revocation principal-scoped. The M03 self-FK alone does not enforce same owner/family. |
+| Participant suspension, revocation and restoration | Approve one account-first locking and concurrency contract shared with Participant session creation/rotation. Update status/version, revoke only the target account's unrevoked Participant sessions, and append audit in one transaction. Restoration leaves revoked sessions revoked. Establish stable reason codes and verify login/refresh/suspend races before enabling Admin persistence. |
+| DB-E018 verification_requests | Confirm Tier 1 statuses, row/version, reason exposure, UTC queue time and generated unique open key for pending/more-information per account/tier. Resolve resubmission after rejection (AD-DEC-02), reasons (AD-DEC-05), protected evidence (OD-05), and inventory (OD-10). |
+| DB-E020 verification_request_events | Confirm append-only actor XOR and treatment of any system actor, event transitions/reasons, and atomic account → request → event/audit ordering. Approving Tier 1, updating account tier and recording event/audit are one transaction. |
+| DB-E026 business_moderation_actions | Confirm DB-E021 listing/suspension columns, listing row version, reason/action allowlist and post-publication visibility impact on discovery, interests and Deals. DEC-031 and OD-10 remain open; do not infer pre-publication approval. |
+| DB-E053 audit_log_entries | Decide the draft's NOT NULL `target_type` versus the catalogue's nullable field, actor/target/public-reference mapping, explicit redaction allowlist, INSERT/SELECT-only writer/reader grants, viewer projection and retention/authorized purge (BE-DEC-14, AD-DEC-07). |
+| Execution and evidence | Alvi and Faiza review exact filenames/checksums, target database, engine/collation and generated-column/CHECK support, grants, preflight schema/history and backup/restore plan. Record explicit execution authorization, including resolving or explicitly scoping G-10/DEC-055. DDL may partially commit; inspect partial results before any retry. Run real MySQL compatibility and atomic transition tests only in the approved isolated target. |
+
+The M04 forward correction replaces the two experience cascades with RESTRICT and widens five nullable BDT columns to DECIMAL(18,2). The API retains the previous narrower input limit for compatibility. CK-10 is enforced at the Participant API with a locked read and transactional validation of partial ranges, as allowed by DB-AC-023. A database CHECK for other writers would require agreement and an existing-data preflight. The Participant session patch scopes logout and family replay updates to Participant rows; shared suspension delivery and the DB-E005 extension remain approval items.
+
 ## Local MySQL connectivity check on Windows PowerShell
 
 The connectivity check reads local environment values, opens the reusable pool, runs only `SELECT 1`, and closes the pool. It never creates or changes a database.
