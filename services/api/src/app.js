@@ -6,6 +6,10 @@ const express = require('express');
 const { ApiError } = require('./middleware/api-error');
 const { errorHandler } = require('./middleware/error-handler');
 const authRouter = require('./modules/auth/auth.routes');
+const { createAdminAuthRouter } = require('./modules/admin-auth/admin-auth.routes');
+const {
+  createAdminVerificationQueueRouter,
+} = require('./modules/admin-verification-queue/admin-verification-queue.routes');
 const {
   getParticipant,
   participantAuth,
@@ -14,13 +18,13 @@ const {
 const app = express();
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
-app.use(cors());
 app.use((req, res, next) => {
   req.requestId = `req_${crypto.randomUUID()}`;
   res.setHeader('X-Request-ID', req.requestId);
   next();
 });
+app.use(cors());
+app.use(express.json({ limit: '32kb' }));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
@@ -30,6 +34,11 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/admin/auth', createAdminAuthRouter());
+app.use(
+  '/api/v1/admin/verification-requests',
+  createAdminVerificationQueueRouter(),
+);
 app.get('/api/v1/me', participantAuth, getParticipant);
 
 app.use((req, res, next) => {

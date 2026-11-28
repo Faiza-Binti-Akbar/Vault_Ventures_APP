@@ -161,6 +161,69 @@ Notifications are reauthorized and safely minimized at read time. Preferences ar
 
 Admin authentication is internal and separately provisioned; provisioning method remains PENDING. R1 necessarily supports Tier 1 queue, evidence review and atomic approve/reject/request-more-information with reason and audit. OD-10 governs the exact wider R1 inventory. Admin cannot register publicly, impersonate, join a Business, grant itself Business permissions, edit participant content/figures, submit/attest reports, confirm agreements or access private conversations by default.
 
+### 14.1 Admin Authentication API — DB-independent foundation contract
+
+**Status:** APPROVED FOR DB-INDEPENDENT FOUNDATION ONLY.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This scoped approval covers only the seven routes below and their request validation and fail-closed foundation responses. It does not approve future successful authentication behavior or alter any other endpoint or decision status.
+
+All requests reject unknown query parameters. JSON request bodies must be objects with only the listed fields; malformed JSON, non-object bodies, invalid fields or unexpected fields return 400 `VALIDATION_FAILED`. Email is trimmed for validation, must match the email format and be at most 254 characters. Password is required, 1–1024 characters, and is not trimmed or normalized. `totpCode` must be exactly six ASCII digits. These limits and body schemas are part of this foundation contract only.
+
+| Method and route | Foundation request fields and validation | Foundation response |
+|---|---|---|
+| POST `/api/v1/admin/auth/login` | JSON object: required `email` string and required `password` string; reject unknown fields. | No success response. Invalid request: 400 `VALIDATION_FAILED`; valid request: 503 `FEATURE_NOT_ENABLED`; unexpected error: 500 `INTERNAL_ERROR`. |
+| POST `/api/v1/admin/auth/mfa/enrollment/start` | No fields; accept no body or an empty JSON object only. | Same foundation statuses; no enrollment starts. |
+| POST `/api/v1/admin/auth/mfa/enrollment/confirm` | JSON object: required `totpCode` string of exactly six ASCII digits; reject unknown fields. | Same foundation statuses; code is not verified. |
+| POST `/api/v1/admin/auth/mfa/verify` | JSON object: required `totpCode` string of exactly six ASCII digits; reject unknown fields. | Same foundation statuses; code is not verified. |
+| POST `/api/v1/admin/auth/refresh` | No fields; accept no body or an empty JSON object only. | Same foundation statuses; no refresh occurs. |
+| GET `/api/v1/admin/auth/session` | No body or query parameters. | Same foundation statuses; no session is read or returned. |
+| POST `/api/v1/admin/auth/logout` | No fields; accept no body or an empty JSON object only. | Same foundation statuses; no session is revoked. |
+
+For these seven foundation routes only, 503 `FEATURE_NOT_ENABLED` is the approved status-specific override to the general 501 mapping in §2.2; the existing error code and common envelope are unchanged. The valid-request response is `{"error":{"code":"FEATURE_NOT_ENABLED","message":"Admin authentication is not enabled","fields":[]},"meta":{"requestId":"req_demo"}}`. Validation and unexpected-error responses use the common error envelope in §2.1; internal details are never returned.
+
+There is no 2xx response in this foundation. Future challenge, enrollment, session, refresh and logout success responses, challenge binding, credential transport and all associated authentication behavior remain undefined here and require the relevant security/API decisions before implementation. This section does not resolve OD-08, OD-09, OD-11, G-03, G-05, DEC-038, API-DEC-002, API-DEC-014 or any other PENDING item. G-10 remains PENDING for project-wide development.
+
+### 14.2 Admin Verification Queue API — DB-independent foundation contract
+
+**Status:** APPROVED FOR DB-INDEPENDENT FOUNDATION ONLY.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This scoped approval covers only the request structure and fail-closed foundation behavior for API-E-095, API-E-096 and API-E-098. The current `/api/v1/admin` prefix follows the existing application mount for this foundation only; it does not resolve API-DEC-001 or select project-wide URL versioning.
+
+For these routes, malformed JSON, non-object JSON, unexpected fields, repeated query values, unsupported query parameters or invalid structural types return 400 `VALIDATION_FAILED`. Errors use the common §2.1 envelope with the request ID. Structurally valid requests return 503 `FEATURE_NOT_ENABLED`; unexpected failures return 500 `INTERNAL_ERROR`. For these three routes only, 503 is the approved status-specific override to the general 501 mapping in §2.2; the common error taxonomy is otherwise unchanged. No route has a 2xx response. No request reads a repository, returns queue data, authenticates or authorizes a caller, or executes a decision. The routes grant no access; any future enabled behavior requires its approved Admin authorization mechanism.
+
+| Method and route | Permitted foundation request shape | Foundation response |
+|---|---|---|
+| GET `/api/v1/admin/verification-requests` | No body. Query keys only: optional `cursor` string; optional `limit` positive integer; optional `status` string; optional `submittedFrom` and `submittedTo` RFC 3339 timestamp strings. Each key may occur once. No default or maximum page size, cursor decoding, status enumeration/filtering, date-range semantics or sorting is implemented. `sort` is not accepted while its enum remains undefined. | No list or page data. Structurally valid request: 503 `FEATURE_NOT_ENABLED`. |
+| GET `/api/v1/admin/verification-requests/{requestId}` | Non-empty opaque `requestId` path string. No body or query parameters. | No detail or evidence metadata. Structurally valid request: 503 `FEATURE_NOT_ENABLED`. |
+| POST `/api/v1/admin/verification-requests/{requestId}/decision` | Non-empty opaque `requestId` path string. JSON object with required non-empty `decision` string, required non-blank `reason` string and optional `expectedVersion` string; no other fields. Decision values, reason length/content policy and version semantics are not validated or applied. No query parameters. | No decision or state change. Structurally valid request: 503 `FEATURE_NOT_ENABLED`. |
+
+This foundation does not define a `VerificationQueueItem` or detail response schema, filter behavior, pagination behavior, decision enum, reason policy, optimistic locking, idempotency behavior, audit writes or authentication transport. API-E-097 evidence retrieval is excluded. These behaviors remain subject to the existing pending decisions and a future approved contract. G-10 remains PENDING for project-wide development; OD-10, AD-DEC-05, AD-DEC-08 and all other unresolved decisions retain their existing statuses.
+
+### 14.3 Admin-only Authentication security policies
+
+**Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; production route behavior remains fail-closed.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This subsection records the approved Admin-only security policies; it does not authorize implementation or change the fail-closed behavior in §14.1. Until implementation is separately authorized, every structurally valid request to the seven §14.1 foundation routes continues to return 503 `FEATURE_NOT_ENABLED`; no Admin authentication success response is permitted.
+
+- Admin sessions use opaque server-side session credentials in Secure, HttpOnly cookies instead of JWT. This is a narrow Admin-only exception to the G-00 JWT family; participant authentication remains unchanged. The common success/error envelopes and request ID remain in effect.
+- Admin sessions expire after 15 minutes idle or 8 hours absolute.
+- Login rate limiting: five failed logins for an account within 15 minutes trigger bounded progressive delay; ten failed attempts from an IP within five minutes trigger rate limiting. The response uses the common `429 RATE_LIMITED` error. Limiter storage and exact delay schedule remain PENDING.
+- TOTP secrets are encrypted at rest. Recovery codes: ten per Admin, displayed once, securely hashed, atomically consumed, and revoked on regeneration. A valid recovery code does not grant full Admin access until TOTP is re-enrolled.
+
+The following contract details remain PENDING: interpretation of the original P0/P1 browser-cookie restriction; cookie attributes beyond `Secure` and `HttpOnly`; session identifier rotation and refresh semantics; exact Origin allowlist and CSRF protocol/deployment configuration; password policy; encryption algorithm, key custody and provider; provisioning/operator authority; recovery-code and enrollment request/response shapes and routes; and API-DEC-002/API-DEC-005 decisions outside this Admin-only scope. No recovery-code endpoint or successful response is approved by this subsection. G-10 remains PENDING project-wide.
+
 ---
 
 ## 15. Complete endpoint catalogue

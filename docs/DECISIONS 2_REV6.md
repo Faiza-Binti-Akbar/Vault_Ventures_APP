@@ -1970,6 +1970,16 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 **Dependencies:** OD-03, OD-11, DEC-038.
 
+**Owner-provided requirements (2026-11-21):**
+- Exactly two Admin accounts shall be pre-provisioned, with these distinct fixed email addresses:
+  - `fixed-admin-account-1`
+  - `fixed-admin-account-2`
+- Both accounts shall have equal Full Admin permissions.
+- Public Admin registration and in-app creation of additional Admin accounts are prohibited.
+- Passwords shall be securely hashed. Plaintext passwords and credentials shall not be hardcoded or committed to Git.
+
+These requirements constrain OD-09 but do not select the provisioning mechanism or resolve any linked security decision. OD-09 remains PENDING. G-10 and all unresolved security decisions retain their existing statuses.
+
 **Owner decision:** NOT YET DECIDED.
 
 ### OD-10 - Minimum R1 Admin feature inventory
@@ -2007,6 +2017,138 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 **Dependencies:** OD-03, OD-10, OD-02.
 
 **Owner decision:** NOT YET DECIDED.
+
+### Owner-approved consolidated limited Admin Login UI authorization — 2026-11-21
+
+**Status:** APPROVED FOR THE LIMITED SCOPE ONLY.
+
+**Decision IDs:** OD-02, OD-06, OD-10, OD-12, G-10 / DEC-055.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This owner approval authorizes only the presentation-only Admin Login and TOTP MFA UI scope below. It does not resolve any of these decisions generally or authorize other development.
+
+- **OD-02 — sequencing:** Admin Login UI presentation is the first Admin product-code task in this limited scope. Backend integration is deferred. OD-02 remains PENDING for the general backend roadmap and plan.
+- **OD-06 — test backend and hosting:** No test backend or hosting is needed for this presentation-only UI. OD-06 remains PENDING; Phase 0 backend and hosting are not resolved.
+- **OD-10 — limited R1 Admin scope:** For this limited scope, R1 Admin includes Login and TOTP MFA UI presentation. This does not approve other Admin features or resolve the full R1 Admin inventory. OD-10 remains PENDING.
+- **OD-12 — limited scaffold use:** Use the existing React + TypeScript + Vite scaffold only for this limited UI. This does not select or approve the final Admin frontend technology or specification. OD-12 remains PENDING outside this scope.
+- **G-10 / DEC-055 — scoped authorization:** This is an explicit, limited exception authorizing ONLY presentation-only product code in `apps/admin` for the Admin Login and TOTP MFA UI described here. It is not Option C or full-development authorization. G-10 remains PENDING for project-wide development and all other work.
+
+**Authorized presentation scope:** Admin Login form presentation and client-side validation; TOTP MFA verification UI; and a non-functional MFA-enrollment placeholder. Loading and error presentation are included.
+
+**Explicit exclusions:** Real authentication, successful-login behavior, mock authorization granting Admin access, API or backend integration, tokens, cookies, QR or secret generation, database writes, migrations, provisioning, participant/mobile changes, and all other Admin or project work.
+
+All original decision text and status lines remain unchanged. No unrelated PENDING status is resolved or altered by this limited authorization.
+
+### Owner-approved limited Admin Authentication backend development authorization — 2026-11-21
+
+**Status:** APPROVED FOR THE LIMITED BACKEND SCOPE ONLY.
+
+**Decision ID:** G-10 / DEC-055 — scoped backend extension.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This approval extends the 2026-11-21 limited Admin Login UI authorization to permit Faiza to develop only a DB-independent Admin authentication backend foundation in `services/api`.
+
+**Authorized scope:** An isolated Admin authentication module and route definitions; request validation; dependency-injected interfaces for Admin account lookup, TOTP MFA, session creation, session validation, revocation and logout; standardized fail-closed errors; and unit tests using in-memory fakes.
+
+**Explicit exclusions:** Database schema, migrations, seeders, provisioning, DB connections or writes, participant authentication changes, and changes outside `services/api`.
+
+**Security-decision boundary:** This authorization does not resolve or override OD-08, OD-09, OD-11, G-03, G-05, DEC-038, the API Contract, or any other PENDING decision. It does not authorize implementation or enablement of behavior that depends on those unresolved choices. No successful Admin login or session issuance is permitted in production before the required security decisions and real database integration are complete.
+
+G-10 remains PENDING for project-wide development and all work outside this limited backend scope. All original decision text and status lines remain unchanged.
+
+### Owner-approved limited Admin Dashboard presentation UI authorization — 2026-11-21
+
+**Status:** APPROVED FOR PRESENTATION-ONLY DASHBOARD UI ONLY.
+
+**Decision IDs:** G-10 / DEC-055, OD-10, OD-12.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This approval authorizes only the limited Admin Dashboard presentation UI described below. It does not resolve any of these decisions generally or authorize other development.
+
+**Authorized scope:** A responsive Dashboard shell; sidebar and mobile navigation; header; demo Admin profile; logout placeholder; AD-MOD-01 Overview presentation; AD-MOD-03 Verification Queue presentation; loading, empty and error states; and clearly labeled DEMO data.
+
+**Module and navigation boundary:** Only AD-MOD-01 Overview and AD-MOD-03 Verification Queue may appear in this limited UI. Unapproved or unavailable modules are omitted from navigation; no disabled or "coming soon" entries are shown, consistent with AD-IA-001 and AD-UX-013. No approval, rejection or request-more-information action is functional.
+
+**Scaffold:** The existing React + TypeScript + Vite scaffold may be used for this presentation scope only. This does not select or approve the final Admin frontend technology or specification.
+
+**Explicit exclusions:** Real Admin authentication, sessions, authorization, API calls, backend integration, database access, real Admin data, state-changing actions, other Admin modules, and all unrelated work.
+
+G-10 remains PENDING for project-wide development. OD-10 and OD-12 remain PENDING outside this limited scope. All other original decision text and PENDING statuses remain unchanged.
+
+### Owner-approved limited Admin Verification Queue backend foundation authorization — 2026-11-21
+
+**Status:** APPROVED FOR DB-INDEPENDENT FOUNDATION ONLY.
+
+**Decision IDs:** G-10 / DEC-055; AD-MOD-03; BE-ADM-003; BE-ADM-012.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This approval authorizes only a DB-independent, fail-closed Admin Verification Queue backend foundation in `services/api`.
+
+**Authorized scope:** An isolated Verification Queue backend module; strict structural request validation; dependency-injected repository and service interfaces for listing, request details and review decisions; fail-closed route foundations for API-E-095, API-E-096 and API-E-098; and unit tests using in-memory fakes.
+
+**Explicit exclusions:** Database integration, schema, migrations, seeders, evidence retrieval (API-E-097), real queue data, approval/rejection/request-more-information execution, audit writes, Admin authentication/session changes, participant authentication changes, and all other Admin or project work.
+
+This authorization does not resolve or override OD-10, AD-DEC-05, AD-DEC-08, OD-05, OD-08, OD-11, G-03, G-05, API-DEC-001, API-DEC-003 or any other PENDING decision. The foundation has no successful response and cannot return request data or execute a decision.
+
+G-10 remains PENDING for project-wide development. OD-10, AD-DEC-05, AD-DEC-08 and all other unresolved decisions retain their existing statuses.
+
+### Owner-approved Admin-only Authentication security policies — 2026-11-21
+
+**Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; NOT IMPLEMENTATION AUTHORIZATION.
+
+**Decision IDs:** G-00 (narrow Admin-only exception), OD-08, OD-09, OD-11, G-03, G-05, DEC-038, API-DEC-002, API-DEC-005, G-10 / DEC-055.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+The project owner approves these Admin-only policies:
+
+- Admin authentication uses opaque server-side sessions in Secure, HttpOnly cookies instead of JWT. This is a narrowly scoped exception to G-00 for Admin only; participant JWT authentication and the project-wide G-00 decision are unchanged.
+- Admin sessions expire after 15 minutes of inactivity or 8 hours absolute.
+- Each Admin receives ten single-use recovery codes, displayed once. Only securely hashed codes are stored; use is atomic; regeneration revokes all previously issued codes.
+- Five failed logins for an account within 15 minutes trigger bounded progressive delay. Ten failed attempts from an IP within five minutes trigger rate limiting.
+- TOTP secrets are encrypted at rest. Use of a recovery code requires TOTP re-enrolment before full Admin access is granted.
+
+This approval does not resolve OD-08's interpretation of the original P0/P1 browser-cookie restriction. It does not resolve OD-09 provisioning or operator authority, key custody/provider, password policy, exact Origin/CSRF deployment configuration, recovery-code API shape, or migration-ledger verification. OD-08, OD-09, OD-11, G-03, G-05, DEC-038, API-DEC-002 and API-DEC-005 remain PENDING outside the exact Admin-only policies above. Their project-wide statuses are unchanged.
+
+G-10 / DEC-055 remains PENDING for project-wide development. This policy record does not authorize implementation, database changes, migrations, provisioning execution or deployment. Existing Admin Authentication routes remain fail-closed with 503 until implementation is separately authorized.
+
+**Database ownership and coordination:** Alvi owns shared database foundations; Faiza owns Admin-specific modules and migrations. Any shared-schema change requires joint PR review by Alvi and Faiza before execution.
+
+### Owner-approved Admin provisioning and emergency recovery dual-approval policy — 2026-11-21
+
+**Status:** APPROVED FOR THE ADMIN-ONLY APPROVAL REQUIREMENT BELOW; technical workflow details remain PROPOSED.
+
+**Decision IDs:** OD-09 (limited provisioning and emergency-recovery approval requirement); G-10 / DEC-055 (Admin-only scope).
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+The project owner approves the following Admin-only governance requirement:
+
+- Admin provisioning and emergency recovery require documented approval from both Alvi and Faiza before the operation.
+- Neither Alvi nor Faiza may independently authorize provisioning or emergency recovery. Both approvals must be separate and attributable to the named approvers.
+- The Admin population remains exactly the two owner-approved fixed accounts, with equal Full Admin permissions. Public self-registration, in-app creation of additional Admin accounts and a super-admin role are prohibited.
+
+This decision records the required joint approval; it does not authorize any particular provisioning or recovery operation, select its technical implementation, or authorize application/database changes. OD-09 remains PENDING for the provisioning mechanism and other unresolved details. G-10 remains PENDING project-wide; all other unresolved decisions retain their existing statuses.
+
+**PROPOSED dual-approval workflow — NOT APPROVED:** Create a unique request for one operation, identifying its type, target account(s), environment and reason without including credentials or secrets. Require Alvi and Faiza to approve the same immutable request through a separately attributable, authenticated channel. The verification mechanism and approved channel remain PENDING. Permit execution only after both approvals are verified and recorded; bind approvals to that exact request, prevent reuse or modification, and fail closed on missing, mismatched, rejected or invalid approvals. Record approver identity, timestamp, request identifier, operation, outcome and audit correlation in the approved audit system without recording secrets. Approval expiry duration remains PENDING; once an approval/request expires, do not execute it—close the request and require a new request with fresh approvals from both Alvi and Faiza. Any change to the request requires new approvals.
+
+The proposed workflow does not approve an executor, approval technology/channel, expiry interval, audit schema or recovery procedure. These technical details require separate approval before implementation or use. No individual approval can substitute for the required joint authorization.
 
 ## 15. Revision 6 feature governance and integration
 
