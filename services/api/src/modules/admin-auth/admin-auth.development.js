@@ -253,13 +253,29 @@ async function createDevelopmentAdminAuth({
   return {
     router,
     sessionUnitOfWork: unitOfWork,
+    auditEvents() {
+      return store.auditEvents().flatMap(({ event, adminId, occurredAt, reason }) => {
+        const code = {
+          'admin.auth.session.created': 'AD-EVT-001',
+          'admin.auth.password.rejected': 'AD-EVT-002',
+          'admin.auth.totp.rejected': 'AD-EVT-002',
+          'admin.auth.totp.replay_rejected': 'AD-EVT-002',
+          'admin.auth.recovery_code.rejected': 'AD-EVT-002',
+        }[event] ?? (event === 'admin.auth.session.revoked' && reason === 'logout' ? 'AD-EVT-003' : null);
+        return code ? [{ event: code, adminId, targetId: adminId, targetType: 'admin', occurredAt: occurredAt.toISOString() }] : [];
+      });
+    },
     verificationSession: {
       async resolve(req) {
         const session = await currentSession(req);
         return session && {
           adminId: session.adminId, active: true, fullAdmin: true, mfaComplete: true,
           reenrollmentRequired: session.totpReenrollmentRequired,
-          permissions: ['verification:list', 'verification:read', 'verification:decide'],
+          permissions: [
+            'verification:list', 'verification:read', 'verification:decide',
+            'participants:list', 'participants:read', 'overview:read',
+            'participants:manage', 'businesses:read', 'businesses:moderate', 'audit:read',
+          ],
         };
       },
       async verifyMutation(req) { return isDevProxy(req) && req.get('origin') === origin; },

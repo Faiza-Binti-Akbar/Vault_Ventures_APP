@@ -51,10 +51,13 @@ test('Admin password domain accepts an injected MySQL lookup and audits only the
   }]);
 });
 
-function transactionFixture({ rollbackError } = {}) {
+function transactionFixture({ beginError, rollbackError } = {}) {
   const calls = [];
   const connection = {
-    beginTransaction: async () => calls.push('begin'),
+    beginTransaction: async () => {
+      calls.push('begin');
+      if (beginError) throw beginError;
+    },
     commit: async () => calls.push('commit'),
     rollback: async () => {
       calls.push('rollback');
@@ -94,4 +97,11 @@ test('Admin unit of work discards the connection when rollback fails', async () 
     return true;
   });
   assert.deepEqual(calls, ['begin', 'rollback', 'destroy']);
+});
+
+test('Admin unit of work discards the connection when transaction start fails', async () => {
+  const failure = new Error('Synthetic begin failure');
+  const { calls, unitOfWork } = transactionFixture({ beginError: failure });
+  await assert.rejects(unitOfWork.run(() => assert.fail('Work must not run')), (error) => error === failure);
+  assert.deepEqual(calls, ['begin', 'destroy']);
 });

@@ -26,6 +26,7 @@ function createMemoryAdminAuth(account) {
 
   return {
     unitOfWork,
+    auditEvents: () => structuredClone(state.audit),
     auditRepository: {
       async record(event) {
         await unitOfWork.run(async (tx) => {

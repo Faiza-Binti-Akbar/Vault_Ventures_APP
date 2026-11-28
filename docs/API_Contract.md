@@ -240,7 +240,35 @@ The following contract details remain PENDING: interpretation of the original P0
 
 The explicit loopback development server exercises approved policy with injected in-memory dependencies under `/api/dev/admin-auth`. It uses a synthetic identity, local Origin validation and `HttpOnly` development cookies over loopback HTTP, with encrypted factors and hashed recovery/session credentials held in process memory. The development transport, crypto configuration, delay schedule and request shapes are test choices. Production §14.1 serves its existing fail-closed responses.
 
+The Admin-specific scoped approval selects Secure, HttpOnly, host-only cookies, exact HTTPS Origin checks and session-bound CSRF verification for the intended production deployment. A reusable verifier accepts injected token storage and explicit cookie settings. Cookie compatibility, exact deployed configuration, issuance contracts, the real rate-limit backend and production enablement remain gated.
+
 ---
+
+### 14.4 Admin User Management and Overview read-only development contract
+
+The scoped approval permits these loopback development APIs with synthetic repositories. A current active Full Admin session, completed MFA and the corresponding read permission are required. All responses use the standard envelope, request ID and `Cache-Control: no-store`. Invalid filters return `400`, missing sessions return `401`, denied collection access returns `403` and missing or inaccessible details return `404`.
+
+| Development route | Request and response |
+|---|---|
+| GET `/api/dev/admin/users` | Optional `q` is a case-insensitive trimmed display-name substring of up to 120 Unicode code points. Optional `role` is `founder`, `investor` or `professional`; `tier` is 0–2; `status` is `active` or `suspended`. These filters combine with AND. `page` is a positive integer (default 1), and `limit` is 1–100 (default 25). Sort by registration time descending and public account ID ascending. Returns `{ items, page, hasNext }`; items contain `accountId` (public ID), nullable `displayName`, `roles`, `status`, `verificationTier` and `createdAt`. |
+| GET `/api/dev/admin/users/{accountId}` | Returns the directory fields plus `emailVerified` and `phoneVerified` booleans. Raw contact values, credentials, participant profile content, evidence and audit history are excluded. |
+| GET `/api/dev/admin/overview` | Returns `pendingVerifications` (pending Tier 1 requests), `newParticipants` (distinct participant accounts created from `now − 7 days` inclusive to `now` exclusive) and `oldestPendingSeconds` (elapsed seconds since the oldest pending Tier 1 submission). A failed data source yields null for its metrics. A valid empty count is 0; with no pending requests the waiting time is null. |
+
+The development service accepts no request body on these routes. Unknown or repeated query parameters are rejected. Detail and Overview accept no query parameters. Production mounts no route for these development endpoints.
+
+### 14.5 Scoped Admin operations development contract
+
+The following same-origin routes are mounted by the loopback development server under `/api/dev/admin`. Responses use the standard envelope and `Cache-Control: no-store`. Require a current Full Admin MFA session, the named permission and the local mutation Origin check for writes. Confirm writes in the UI. Mutation bodies require a trimmed plain-text `reason` of 1–500 Unicode code points and a decimal-string `expectedVersion`. Reject stale versions and invalid transitions with 409, and reject invalid input with 400.
+
+| Route | Permission and response |
+|---|---|
+| POST `/users/{accountId}/suspension`, `/users/{accountId}/restoration` | `participants:manage`. Only active accounts may be suspended, and only suspended accounts may be restored. Return account public ID, status and new version. The Detail response in §14.4 supplies the development version. Suspension revokes existing synthetic sessions in the transaction. Restore leaves their revocation intact. |
+| GET `/businesses`, `/businesses/{businessId}` | `businesses:read`. Return public ID, name, Stage 1 teaser, listing status, flag, version and latest moderation reason. The list accepts `page` and `limit`. |
+| POST `/businesses/{businessId}/moderation-actions` | `businesses:moderate`. In addition to reason and version, require `action` of `flag`, `suspend` or `restore`. Flag does not change listing status. Suspend moves published to suspended, and restore moves suspended to published. Return the updated business projection. |
+| GET `/audit` | `audit:read`. Newest first. Search public actor/target references and event code by `q`, and filter by `event`, `targetType`, `from` or `to`. Return event code, synthetic actor reference, public target reference and type, event time and safe status transition. Reasons and internal payloads are omitted. Overview requests page one with limit five. |
+| GET `/overview/additional` | `overview:read`. Require `from` and `to`; return `totalParticipants`, `accountCounts`, `roles` and `verification` approved/rejected counts. Account counts are current snapshots, and the date range applies to decision timestamps. |
+
+For these routes, dates are UTC calendar dates (`YYYY-MM-DD`) with an inclusive start and exclusive end. Lists return `{ items, page, hasNext }` with positive page numbers and page sizes from 1 to 100, defaulting to 25. Writes and audit records are atomic within synthetic state. Production does not mount these routes.
 
 ## 15. Complete endpoint catalogue
 

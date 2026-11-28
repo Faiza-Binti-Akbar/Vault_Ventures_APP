@@ -387,6 +387,8 @@ Each module card states the same fields. "Server-side authorization" always incl
 | Acceptance criteria | AD-AC-055, AD-AC-056 |
 | Blocking decisions | OD-10; DEC-040 for undefined metrics |
 
+The 2026-11-28 scoped development approval permits server-computed AD-MET-001 through AD-MET-003 with synthetic dependencies. Render unavailable values distinctly from zero and show no waiting time when there are no pending requests. Live data and additional metrics remain pending.
+
 ### 6.2 AD-MOD-02 User Management
 | Field | Specification |
 |---|---|
@@ -732,6 +734,10 @@ The mobile status read is required. An in-app notification, and push in R2, are 
 | AD-USR-004 | Data displayed in the directory and detail (see 8.2) | PROPOSED minimum | BE-GEN-017, privacy rules |
 | AD-USR-005 | Session revocation on suspension | R1 CANDIDATE; mechanism PENDING | BE-AUTH-009, BE-AUTH-013, G-03 |
 | AD-USR-006 | Impersonation, password reset by Admin, profile editing, role changes, deletion | NOT BUILT or PENDING | DEC-020, DEC-026, BE-USR-003 |
+
+Scoped development approval of 2026-11-28 permits the read-only directory and limited account detail with synthetic data. Search is restricted to display name. Directory and detail show public account ID, display name, role badges, status, verification tier and registration date. Detail may also show email and phone verification indicators without exposing contact values. The approval excludes suspension, restoration, audit history and production enablement.
+
+The 2026-11-28 scoped development approval also permits synthetic account suspension and restoration with confirmation, a mandatory reason, version checks and atomic audit recording. Suspension revokes existing synthetic sessions. Restoration requires a fresh sign-in. Shared operational effects remain pending joint review.
 
 ### 8.2 Behaviour
 | ID | Requirement | Label |

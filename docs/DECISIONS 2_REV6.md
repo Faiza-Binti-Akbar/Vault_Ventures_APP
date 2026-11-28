@@ -2116,6 +2116,33 @@ The project owner approved the Tier 1 portions of OD-10 and AD-DEC-02, the AD-DE
 - API Contract §14.2 records the scoped development contract. Admin access requires an active Full Admin opaque session, completed MFA and the relevant review permission. Recovery-restricted sessions are excluded. Mutation verification is required, and authorization is rechecked before commit.
 - Shared verification and audit physical schemas require joint review with Alvi. The approval covers injected repository, transaction and audit interfaces with synthetic data. Production routes remain fail-closed, and migration execution, real sessions, evidence retrieval and Participant implementation changes fall outside this authorization.
 
+### Owner-approved Admin User Management and Overview scoped development — 2026-11-28
+
+**Status:** APPROVED FOR READ-ONLY DEVELOPMENT WITH SYNTHETIC REPOSITORIES.
+
+The owner authorizes read-only AD-MOD-02 under OD-10, covering the Participant directory, limited account detail, case-insensitive display-name search, role/tier/status filters and bounded pagination. AD-MOD-01 may consume a development API for AD-MET-001, AD-MET-002 and AD-MET-003. Require a valid Full Admin MFA session and the corresponding read permission. API Contract §14.4 defines the development responses.
+
+Suspend/restore, additional metrics, recent activity, audit retention, shared physical schema and production exposure remain pending. The remaining OD-10 and project-wide decisions retain their existing statuses.
+
+### Owner-approved Admin operations scoped development — 2026-11-28
+
+**Status:** APPROVED FOR ISOLATED DEVELOPMENT WITH SYNTHETIC REPOSITORIES.
+
+- OD-10 and AD-DEC-09: require confirmation and a reason for suspend/restore. Update synthetic account status, revoke existing synthetic sessions on suspension and write audit records atomically. Restore permits a new login and leaves revoked sessions revoked.
+- OD-10, DEC-031 and AD-DEC-06: permit post-publication review of Stage 1 teasers and listing status, with flag, suspend and restore actions that require reasons. Pre-publication approval remains outside this scope.
+- OD-10, AD-DEC-07 and BE-DEC-14: permit a read-only redacted Audit Log viewer with `audit:read`, search, filters and pagination. Recent activity displays the latest five events using the same authorization and projection.
+- OD-10 and DEC-040: permit distinct participant totals, active/suspended account counts, approved/rejected verification counts for an explicit date range, and role counts that count each account once in each applicable role.
+
+Effects on shared Participant sessions, listings, interests and Deals require joint review with Alvi. Audit retention, shared physical schema, production enablement and all wider decision scopes remain pending. See API Contract §14.5 for the development contract.
+
+### Owner-approved Admin persistence and security implementation scope — 2026-11-28
+
+**Status:** APPROVED FOR ADMIN-SPECIFIC SCOPED DEVELOPMENT.
+
+Use canonical DB-E003, Argon2id password hashing, and AES-256-GCM for TOTP secrets with an injected versioned key provider and rotation support. Bind atomic replay protection to the verified factor. Store exactly ten securely hashed single-use recovery codes and require TOTP re-enrollment after recovery. Use opaque server-side Admin sessions and exact Origin validation, session-bound CSRF, and Secure, HttpOnly, host-only cookies in the intended TLS environment. Rate-limiting storage must be atomic and fail closed. Keep migration credentials separate from application credentials. Real provisioning and emergency recovery require approval from both Alvi and Faiza.
+
+The approval permits Admin-specific adapters, crypto and security tests with injected dependencies. The concrete key provider, password policy, browser cookie compatibility and remaining runtime configuration and transport contracts still require approval. Shared schemas, Participant effects, Verification, Audit and Business dependencies still require joint review. The approval excludes migration execution, real provisioning and production enablement.
+
 ### Owner-approved Admin-only Authentication security policies — 2026-11-21
 
 **Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; NOT IMPLEMENTATION AUTHORIZATION.

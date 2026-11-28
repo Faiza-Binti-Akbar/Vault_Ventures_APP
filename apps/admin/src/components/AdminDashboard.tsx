@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { getDemoQueuePage } from './demo-verification-queue'
+import { demoOverviewMetrics, OverviewMetricCards } from './OverviewMetricCards'
 
 type DashboardSection = 'overview' | 'verification-queue'
-type PreviewDataState = 'data' | 'loading' | 'empty' | 'error'
+type PreviewDataState = 'data' | 'loading' | 'empty' | 'error' | 'partial'
 
 type DemoRequest = {
   id: string
@@ -100,30 +101,6 @@ function PreviewStatePanel({
   return <>{children}</>
 }
 
-function MetricCard({
-  label,
-  value,
-  detail,
-  icon,
-}: {
-  label: string
-  value: string
-  detail: string
-  icon: string
-}) {
-  return (
-    <article className="dashboard-metric-card">
-      <div className="dashboard-metric-top">
-        <span className="dashboard-metric-icon" aria-hidden="true">{icon}</span>
-        <span className="demo-tag">DEMO</span>
-      </div>
-      <p className="dashboard-metric-label">{label}</p>
-      <p className="dashboard-metric-value">{value}</p>
-      <p className="dashboard-metric-detail">{detail}</p>
-    </article>
-  )
-}
-
 function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
   const [section, setSection] = useState<DashboardSection>('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -154,6 +131,7 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
   const navigateTo = (nextSection: DashboardSection) => {
     setSection(nextSection)
     setMobileNavOpen(false)
+    if (nextSection !== 'overview' && dataState === 'partial') setDataState('data')
   }
 
   return (
@@ -279,26 +257,9 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
                 emptyTitle="No demo overview data"
                 emptyDescription="There are no sample metrics to display in this preview state."
               >
-                <div className="dashboard-metrics-grid">
-                  <MetricCard
-                    detail="Requests currently in pending status"
-                    icon="⌁"
-                    label="Pending verifications"
-                    value="08"
-                  />
-                  <MetricCard
-                    detail="Accounts created in the previous 7 days"
-                    icon="＋"
-                    label="New users · last 7 days"
-                    value="24"
-                  />
-                  <MetricCard
-                    detail="Oldest pending request · submitted first"
-                    icon="◷"
-                    label="Oldest waiting request"
-                    value="2h 14m"
-                  />
-                </div>
+                <OverviewMetricCards metrics={dataState === 'partial' ? {
+                  ...demoOverviewMetrics, newParticipants: null,
+                } : undefined} />
 
                 <section className="dashboard-panel overview-queue-panel" aria-labelledby="queue-preview-title">
                   <div className="dashboard-panel-heading">
@@ -462,7 +423,9 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
             <summary>DEMO preview states</summary>
             <p>Change presentation states only. These controls do not make requests or alter real data.</p>
             <div className="dashboard-state-buttons" role="group" aria-label="Choose DEMO presentation state">
-              {(['data', 'loading', 'empty', 'error'] as const).map((state) => (
+              {(['data', 'loading', 'empty', 'error', 'partial'] as const)
+                .filter((state) => state !== 'partial' || section === 'overview')
+                .map((state) => (
                 <button
                   aria-pressed={dataState === state}
                   className={dataState === state ? 'is-selected' : ''}
@@ -470,7 +433,7 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
                   onClick={() => setDataState(state)}
                   type="button"
                 >
-                  {state === 'data' ? 'DEMO data' : state[0].toUpperCase() + state.slice(1)}
+                  {state === 'data' ? 'DEMO data' : state === 'partial' ? 'Partial data' : state[0].toUpperCase() + state.slice(1)}
                 </button>
               ))}
             </div>

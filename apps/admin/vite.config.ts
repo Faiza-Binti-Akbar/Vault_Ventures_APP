@@ -8,7 +8,7 @@ export default defineConfig(({ command, mode }) => ({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api/dev/admin-auth': {
+      '/api/dev/admin': {
         target: 'http://127.0.0.1:3311',
         headers: { 'x-verification-development': 'local-preview' },
       },

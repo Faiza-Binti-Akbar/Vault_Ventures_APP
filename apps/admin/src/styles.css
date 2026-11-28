@@ -127,7 +127,7 @@ a:focus-visible {
   color: #a4cbb2;
 }
 
-.brand-copy h1 {
+.brand-headline {
   margin: 17px 0 0;
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(2.6rem, 4.4vw, 4.35rem);
@@ -572,6 +572,60 @@ a:focus-visible {
   text-align: center;
 }
 
+.development-auth-card .field input {
+  min-height: 48px;
+  font-size: 0.9rem;
+}
+
+.development-auth-card .primary-button {
+  font-size: 0.88rem;
+}
+
+.development-auth-setup,
+.development-auth-actions,
+.development-auth-links {
+  margin-top: 20px;
+}
+
+.development-auth-setup {
+  padding: 14px;
+  border: 1px solid #dbe8de;
+  border-radius: 8px;
+  background: #f4f8f5;
+}
+
+.development-auth-setup code {
+  display: block;
+  margin-top: 8px;
+  color: #20583c;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.development-auth-actions[role="status"],
+.development-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.development-auth-links .back-link {
+  min-height: 36px;
+  font-size: 0.8rem;
+}
+
+.development-recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 8px 20px;
+  margin: 0 0 20px;
+  padding-left: 22px;
+  color: #20583c;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
 .field-hint-block {
   line-height: 1.45;
 }
@@ -684,7 +738,7 @@ a:focus-visible {
     padding-left: 34px;
   }
 
-  .brand-copy h1 {
+  .brand-headline {
     font-size: clamp(2.5rem, 5vw, 3.6rem);
   }
 
@@ -711,7 +765,7 @@ a:focus-visible {
     margin-top: 36px;
   }
 
-  .brand-copy h1 {
+  .brand-headline {
     font-size: clamp(2.2rem, 8vw, 3.2rem);
   }
 
@@ -2090,4 +2144,16 @@ a:focus-visible {
 
 .verification-requests button[aria-current="true"] {
   outline: 2px solid currentColor;
+}
+
+.participant-directory-row {
+  display: grid;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.participant-role-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }

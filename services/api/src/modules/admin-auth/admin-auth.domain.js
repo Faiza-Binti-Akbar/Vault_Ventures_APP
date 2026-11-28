@@ -231,8 +231,13 @@ class AdminTotpVerificationService {
       return false;
     }
 
-    const secret = await this.secretCipher.decrypt(encryptedSecret);
-    const match = await this.totpVerifier.verify({ secret, code, at: verifiedAt });
+    const secret = await this.secretCipher.decrypt(encryptedSecret, { adminId });
+    let match;
+    try {
+      match = await this.totpVerifier.verify({ secret, code, at: verifiedAt });
+    } finally {
+      if (Buffer.isBuffer(secret)) secret.fill(0);
+    }
     const matchedStep = match && match.matchedStep;
     const hasValidStep = Number.isSafeInteger(matchedStep) && matchedStep >= 0;
     if (!hasValidStep) {
@@ -248,6 +253,7 @@ class AdminTotpVerificationService {
       requireTransaction(transaction);
       const accepted = await this.replayRepository.consumeStepAtomically({
         adminId,
+        ...(encryptedSecret.factorId && { factorId: encryptedSecret.factorId }),
         step: matchedStep,
         at: verifiedAt,
       }, transaction);
@@ -460,6 +466,7 @@ class AdminRecoveryCodeService {
     unitOfWork,
     auditRepository,
     clock,
+    revokeSessionsForRecovery,
   }) {
     assertMethods('recoveryCodeRepository', recoveryCodeRepository, [
       'replaceCodesAtomically',
@@ -483,6 +490,7 @@ class AdminRecoveryCodeService {
     this.unitOfWork = unitOfWork;
     this.auditRepository = auditRepository;
     this.clock = clock;
+    this.revokeSessionsForRecovery = revokeSessionsForRecovery;
   }
 
   async issue({ adminId }) {
@@ -497,8 +505,11 @@ class AdminRecoveryCodeService {
     for (let index = 0; index < RECOVERY_CODE_COUNT; index += 1) {
       const code = await this.recoveryCodeGenerator.generate();
       requireString(code, 'generated recovery code');
+      if (codes.includes(code)) throw new Error('Recovery generator returned a duplicate code');
       codes.push(code);
-      hashes.push(await this.recoveryCodeHasher.hash(code));
+      const hash = await this.recoveryCodeHasher.hash(code);
+      requireString(hash, 'generated recovery hash');
+      hashes.push(hash);
     }
 
     const issuedAt = now(this.clock);
@@ -563,6 +574,7 @@ class AdminRecoveryCodeService {
         if (reenrollmentRequired !== true) {
           throw new Error('Admin TOTP reenrollment state was not updated');
         }
+        await this.revokeSessionsForRecovery?.({ adminId, revokedAt: consumedAt, reason: 'recovery' }, transaction);
       }
       await this.auditRepository.record({
         event: didConsume ? 'admin.auth.recovery_code.consumed' : 'admin.auth.recovery_code.rejected',

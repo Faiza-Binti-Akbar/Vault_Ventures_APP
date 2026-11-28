@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   AdminAuthError,
   createDevelopmentAdminAuthClient,
+  developmentAuthMessage,
 } from '../src/components/development-admin-auth-client.ts'
 
 test('development auth uses the isolated namespace and same-origin cookies', async () => {
@@ -36,4 +37,16 @@ test('expired sessions and unavailable services are distinguishable', async () =
     ))
     await assert.rejects(client.session(), (error) => error instanceof AdminAuthError && error.status === status)
   }
+})
+
+test('development login explains credential, MFA and proxy failures separately', async () => {
+  const failure = new AdminAuthError(401, 'Authentication could not be completed')
+  assert.match(developmentAuthMessage(failure, 'login'), /local development credentials file/)
+  assert.match(developmentAuthMessage(failure, 'mfa'), /fresh code/)
+  assert.match(developmentAuthMessage(failure, 'recovery'), /recovery code/)
+  assert.match(developmentAuthMessage(new AdminAuthError(403, 'Forbidden'), 'login'), /127\.0\.0\.1:5173/)
+  assert.match(developmentAuthMessage(new AdminAuthError(429, 'Limited'), 'login'), /Too many attempts/)
+  const unreachable = createDevelopmentAdminAuthClient(async () => { throw new TypeError('Failed to fetch') })
+  await assert.rejects(unreachable.session(), (error) =>
+    error instanceof AdminAuthError && error.status === 503 && /development servers/.test(developmentAuthMessage(error, 'login')))
 })

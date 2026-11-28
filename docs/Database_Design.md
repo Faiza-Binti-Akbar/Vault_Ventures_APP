@@ -958,9 +958,17 @@ The mandatory R1 path applies M01 to M10 only; MC1..MC5 are applied only when th
 
 Scoped Tier 1 development approval of 2026-11-28 permits injected verification, transaction and audit ports with synthetic records. Decision state, tier change and audit must commit together. Table definitions or migrations for verification and canonical audit still require joint review with Alvi.
 
+Read-only User Management and the three defined Overview metrics use the logical participant account and role entities DB-E001/DB-E002 and verification requests DB-E018 through synthetic development adapters. Physical reads or new schema changes require authorization. The Overview aggregates reuse these entities without separate metric tables.
+
+The Admin operations scoped approval extends the synthetic model with account and listing state changes, session revocation, and append-only audit events in a single development transaction. The audit viewer reads a redacted projection. Additional Overview counts derive from existing synthetic account, role and verification records. Shared physical schema, retention, and production integration remain pending.
+
+Step 16 prepares an unmounted MySQL directory and participant metrics adapter against the checked-in M02 columns. It projects only the scoped Admin read fields. The [Admin persistence SQL draft](Admin_Persistence_SQL_Draft.md) records the remaining candidate physical schemas and transaction requirements for review.
+
 ### 18.5 Admin Authentication migration dependencies — policies approved; schema PENDING
 
 The owner-approved Admin Authentication policies require persistence for Admin identity, server-side sessions, encrypted TOTP factors, recovery-code hashes and audit events. This subsection records dependencies only; it does not approve physical fields, create a migration or authorize execution.
+
+The 2026-11-28 Admin-specific scoped approval selects DB-E003, Argon2id, versioned AES-256-GCM TOTP protection, factor-bound replay updates and atomic hashed recovery. The Admin-only MySQL repositories implement the proposed draft fields for development. Applying the SQL and connecting shared sessions or audit remain gated.
 
 - Use the existing logical entities DB-E003 `admin_accounts`, DB-E005 `auth_sessions` and DB-E053 `audit_log_entries`; do not create duplicate account, session or audit tables.
 - The migration files currently present do not implement this complete design: M02 creates participant accounts/roles/consents only; M03 creates participant-only `auth_sessions`; no DB-E053 migration file is present. The documented M02/M03 batch contents therefore differ from the current migration files. Verify the applied `schema_migrations` ledger and live schema before planning any forward migration. Do not edit or rerun existing migrations.

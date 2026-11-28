@@ -15,6 +15,21 @@ export class AdminAuthError extends Error {
   }
 }
 
+export function developmentAuthMessage(error: unknown, stage: string) {
+  if (!(error instanceof AdminAuthError) || error.status >= 500) {
+    return 'The local Admin API is unavailable. Check that both development servers are running.'
+  }
+  if (error.status === 403) return 'Open http://127.0.0.1:5173/ and try again.'
+  if (error.status === 429) return 'Too many attempts. Wait a few minutes before trying again.'
+  if (error.status !== 401) return error.message
+  if (stage === 'login') return 'Sign-in failed. Check the email and password in your local development credentials file.'
+  if (stage === 'recovery') return 'This recovery code could not be used. Check the code or sign in again.'
+  if (stage === 'mfa' || stage === 'enroll' || stage === 'regenerate') {
+    return 'The code could not be verified. Try a fresh code, or sign in again if this step expired.'
+  }
+  return 'Sign in again to continue.'
+}
+
 export function createDevelopmentAdminAuthClient(send: typeof fetch = fetch) {
   async function request<T>(path: string, data?: Record<string, string>): Promise<T> {
     const response = await send('/api/dev/admin-auth' + path, {
@@ -25,7 +40,7 @@ export function createDevelopmentAdminAuthClient(send: typeof fetch = fetch) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }),
-    })
+    }).catch(() => { throw new AdminAuthError(503, 'The local Admin API is unavailable.') })
     const body = await response.json().catch(() => null)
     if (!response.ok || !body || !Object.hasOwn(body, 'data')) {
       throw new AdminAuthError(response.status, body?.error?.message ?? 'Admin authentication is unavailable.')
