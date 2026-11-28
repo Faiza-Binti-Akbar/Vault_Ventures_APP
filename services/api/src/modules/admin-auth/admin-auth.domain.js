@@ -546,25 +546,16 @@ class AdminRecoveryCodeService {
     }
 
     const consumedAt = now(this.clock);
-    const consumed = await auditedTransaction(
-      this.unitOfWork,
-      this.auditRepository,
-      {
-        event: 'admin.auth.recovery_code.consumed',
-        adminId,
-        occurredAt: consumedAt,
-      },
-      async (transaction) => {
-        const didConsume = await this.recoveryCodeRepository.consumeCodeAtomically(
-          { adminId, codeHash: matchedHash, consumedAt },
-          transaction,
-        );
-        if (typeof didConsume !== 'boolean') {
-          throw new TypeError('Recovery repository must return a boolean consume result');
-        }
-        if (!didConsume) {
-          return false;
-        }
+    const consumed = await this.unitOfWork.run(async (transaction) => {
+      requireTransaction(transaction);
+      const didConsume = await this.recoveryCodeRepository.consumeCodeAtomically(
+        { adminId, codeHash: matchedHash, consumedAt },
+        transaction,
+      );
+      if (typeof didConsume !== 'boolean') {
+        throw new TypeError('Recovery repository must return a boolean consume result');
+      }
+      if (didConsume) {
         const reenrollmentRequired = await this.adminAccountRepository.setTotpReenrollmentRequiredAtomically(
           { adminId, at: consumedAt },
           transaction,
@@ -572,9 +563,14 @@ class AdminRecoveryCodeService {
         if (reenrollmentRequired !== true) {
           throw new Error('Admin TOTP reenrollment state was not updated');
         }
-        return true;
-      },
-    );
+      }
+      await this.auditRepository.record({
+        event: didConsume ? 'admin.auth.recovery_code.consumed' : 'admin.auth.recovery_code.rejected',
+        adminId,
+        occurredAt: consumedAt,
+      }, transaction);
+      return didConsume;
+    });
 
     return { consumed, requiresTotpReenrollment: consumed };
   }

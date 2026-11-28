@@ -288,6 +288,25 @@ test('malformed JSON uses the standard validation error envelope', async () => {
   assertValidationError(result, 'body');
 });
 
+test('mounted Admin decision route requires a reason and stays disabled for approve and reject', async () => {
+  await withServer(app, async (url) => {
+    const route = `${url}/api/v1/admin/verification-requests/request_demo_01/decision`;
+    for (const decision of ['approve', 'reject']) {
+      const submit = async (body) => {
+        const response = await fetch(route, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        return { response, payload: await response.json() };
+      };
+
+      assertValidationError(await submit({ decision }), 'reason');
+      assertDisabled(await submit({ decision, reason: 'Synthetic review reason' }));
+    }
+  });
+});
+
 test('unexpected service errors are sanitized into the common 500 envelope', async () => {
   const service = {
     listRequests: async () => {

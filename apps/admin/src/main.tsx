@@ -1,6 +1,7 @@
 import { FormEvent, StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import AdminDashboard from './components/AdminDashboard'
+import DevelopmentAdminAuth from './components/DevelopmentAdminAuth'
 import './styles.css'
 
 type View =
@@ -69,6 +70,10 @@ function App() {
     }
 
     setView('mfa-error')
+  }
+
+  if (import.meta.env.DEV && import.meta.env.MODE === 'verification-development') {
+    return <DevelopmentAdminAuth />
   }
 
   if (view === 'dashboard') {

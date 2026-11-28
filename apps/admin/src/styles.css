@@ -1783,6 +1783,17 @@ a:focus-visible {
   font-size: 0.61rem !important;
 }
 
+.dashboard-queue-pagination {
+  align-items: center;
+  justify-content: flex-end;
+  margin-block-start: 12px;
+}
+
+.dashboard-queue-pagination button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 .dashboard-state-buttons button.is-selected {
   border-color: #a8c6ad;
   color: #315b3c;
@@ -2033,4 +2044,50 @@ a:focus-visible {
     flex-direction: column;
     gap: 5px;
   }
+}
+.verification-workflow {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.verification-workflow header,
+.verification-filters,
+.verification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-block-end: 1rem;
+}
+
+.verification-workflow header {
+  justify-content: space-between;
+}
+
+.verification-panel {
+  padding: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.verification-form,
+.verification-workflow label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.verification-requests {
+  list-style: none;
+  padding: 0;
+}
+
+.verification-requests button {
+  margin-block-end: 0.5rem;
+  text-align: left;
+  width: 100%;
+}
+
+.verification-requests button[aria-current="true"] {
+  outline: 2px solid currentColor;
 }

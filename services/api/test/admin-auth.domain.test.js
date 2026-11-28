@@ -395,6 +395,8 @@ test('recovery codes replace the old set, are consumed once and require TOTP ree
   ]);
   assert.equal(consumeResults.filter((result) => result.consumed).length, 1);
   assert.equal(consumeResults.filter((result) => result.requiresTotpReenrollment).length, 1);
+  assert.equal(audit.events.filter(({ event }) => event === 'admin.auth.recovery_code.consumed').length, 1);
+  assert.equal(audit.events.filter(({ event }) => event === 'admin.auth.recovery_code.rejected').length, 1);
   assert.equal(reenrollmentRequired.has('admin-1'), true);
   assert.deepEqual(await service.consume({ adminId: 'admin-1', code: 'recovery-11' }), {
     consumed: false,

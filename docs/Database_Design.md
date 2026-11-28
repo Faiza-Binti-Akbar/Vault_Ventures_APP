@@ -956,6 +956,8 @@ Fresh schema only; no legacy import (OD-07). Forward-only versioned migrations (
 ### 18.4 Rules
 The mandatory R1 path applies M01 to M10 only; MC1..MC5 are applied only when their blocked feature is approved. DB-E045 and DB-E070..E080 are absent. The unified physical messaging shape requires MP1, MP2 and then MP3a..MP3d in the order shown because its declared membership/delegation FKs require those parents. A smaller Hiring-only variant without those FKs would be a different, not-yet-approved physical design. M11 precedes MP4. M11/M12 remain excluded from R1. No executable migration is supplied.
 
+Scoped Tier 1 development approval of 2026-11-28 permits injected verification, transaction and audit ports with synthetic records. Decision state, tier change and audit must commit together. Table definitions or migrations for verification and canonical audit still require joint review with Alvi.
+
 ### 18.5 Admin Authentication migration dependencies — policies approved; schema PENDING
 
 The owner-approved Admin Authentication policies require persistence for Admin identity, server-side sessions, encrypted TOTP factors, recovery-code hashes and audit events. This subsection records dependencies only; it does not approve physical fields, create a migration or authorize execution.

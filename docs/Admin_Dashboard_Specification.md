@@ -666,6 +666,8 @@ Each module card states the same fields. "Server-side authorization" always incl
 ### 7.1 Scope and status
 This workflow is R1 REQUIRED by confirmed scope: OD-03 (APPROVED) requires minimum Admin functionality in R1 including Tier 1 verification review, and the Roadmap marks BE-ADM-003 REQUIRED. The rest of the inventory (OD-10) is PENDING. The workflow has not been built or tested. No step approves a request automatically.
 
+The 2026-11-28 scoped approval permits implementing the Tier 1 review UI, API contract and concurrency rules with synthetic in-memory dependencies. Applicant resubmission is the only transition from more-information-requested to pending. Rejection is terminal and blocks reapplication in R1, while suspended applicants remain visible without decision access. All decisions require 1–500 Unicode code points of applicant-visible plain text after trimming and a confirmation describing the outcome. The first valid version-matched decision applies. The production Dashboard preview and its fail-closed API remain gated by the Decision Register.
+
 ### 7.2 End-to-end steps
 | Step | Actor | Behaviour | State after | Requirements | Audit event | Acceptance |
 |---|---|---|---|---|---|---|

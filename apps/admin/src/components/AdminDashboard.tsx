@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { getDemoQueuePage } from './demo-verification-queue'
 
 type DashboardSection = 'overview' | 'verification-queue'
 type PreviewDataState = 'data' | 'loading' | 'empty' | 'error'
@@ -128,7 +129,8 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [dataState, setDataState] = useState<PreviewDataState>('data')
   const [search, setSearch] = useState('')
-  const [selectedRequestId, setSelectedRequestId] = useState(demoRequests[0].id)
+  const [page, setPage] = useState(1)
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!mobileNavOpen) return
@@ -141,16 +143,13 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [mobileNavOpen])
 
-  const filteredRequests = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return demoRequests
-    return demoRequests.filter((request) =>
-      [request.id, request.applicant, request.role, request.tier]
-        .some((value) => value.toLowerCase().includes(query)),
-    )
-  }, [search])
+  const { entries, matchCount, pageCount, currentPage, selectedRequest } =
+    getDemoQueuePage(demoRequests, search, page, selectedRequestId)
 
-  const selectedRequest = demoRequests.find((request) => request.id === selectedRequestId)
+  const changePage = (nextPage: number) => {
+    setPage(nextPage)
+    setSelectedRequestId(null)
+  }
 
   const navigateTo = (nextSection: DashboardSection) => {
     setSection(nextSection)
@@ -370,7 +369,7 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
                   <div className="dashboard-queue-toolbar">
                     <div>
                       <h2>Pending requests <span className="demo-tag">DEMO</span></h2>
-                      <p>Oldest first · <span>{filteredRequests.length} demo entries</span></p>
+                      <p>Oldest first · <span aria-live="polite">{matchCount} demo entries</span></p>
                     </div>
                     <div className="dashboard-search">
                       <label className="visually-hidden" htmlFor="demo-queue-search">Search demo requests</label>
@@ -378,27 +377,27 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
                       <input
                         autoComplete="off"
                         id="demo-queue-search"
-                        onChange={(event) => setSearch(event.target.value)}
+                        onChange={(event) => {
+                          setSearch(event.target.value)
+                          changePage(1)
+                        }}
                         placeholder="Search demo requests"
                         type="search"
                         value={search}
                       />
                     </div>
                   </div>
-                  {filteredRequests.length === 0 ? (
+                  {entries.length === 0 ? (
                     <div className="dashboard-inline-empty" role="status">
                       No demo requests match this search.
                     </div>
                   ) : (
                     <div className="dashboard-queue-layout">
                       <div className="dashboard-request-list" aria-label="Demo requests, oldest first">
-                        {filteredRequests
-                          .slice()
-                          .sort((left, right) => left.submittedOrder - right.submittedOrder)
-                          .map((request) => (
+                        {entries.map((request) => (
                             <button
-                              aria-current={selectedRequestId === request.id ? 'true' : undefined}
-                              className={`dashboard-request-item${selectedRequestId === request.id ? ' is-selected' : ''}`}
+                              aria-current={selectedRequest?.id === request.id ? 'true' : undefined}
+                              className={`dashboard-request-item${selectedRequest?.id === request.id ? ' is-selected' : ''}`}
                               key={request.id}
                               onClick={() => setSelectedRequestId(request.id)}
                               type="button"
@@ -441,6 +440,17 @@ function AdminDashboard({ onExitPreview }: AdminDashboardProps) {
                         </article>
                       ) : null}
                     </div>
+                  )}
+                  {pageCount > 1 && (
+                    <nav className="dashboard-state-buttons dashboard-queue-pagination" aria-label="Demo queue pagination">
+                      <button disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)} type="button">
+                        Previous
+                      </button>
+                      <span role="status">Page {currentPage} of {pageCount}</span>
+                      <button disabled={currentPage === pageCount} onClick={() => changePage(currentPage + 1)} type="button">
+                        Next
+                      </button>
+                    </nav>
                   )}
                   <p className="dashboard-data-caption">Names, IDs, roles, tiers and waiting times are DEMO values.</p>
                 </section>

@@ -207,6 +207,20 @@ For these routes, malformed JSON, non-object JSON, unexpected fields, repeated q
 
 This foundation does not define a `VerificationQueueItem` or detail response schema, filter behavior, pagination behavior, decision enum, reason policy, optimistic locking, idempotency behavior, audit writes or authentication transport. API-E-097 evidence retrieval is excluded. These behaviors remain subject to the existing pending decisions and a future approved contract. G-10 remains PENDING for project-wide development; OD-10, AD-DEC-05, AD-DEC-08 and all other unresolved decisions retain their existing statuses.
 
+#### Scoped development contract approved 2026-11-28
+
+The following success contract is approved for injected development and tests. The mounted production foundation contract above continues to apply until persistence and runtime security are authorized and ready.
+
+| Endpoint | Scoped development contract |
+|---|---|
+| API-E-095 | Returns `200` with `data: { items, nextCursor }`. Queue is pending-only, ordered by `submittedAt` then `requestId` ascending. The default limit is 25 and maximum is 100. Optional `status` accepts `pending`. `submittedFrom` is inclusive and `submittedTo` is exclusive. The opaque cursor binds the sort position and date filters. Each item contains `requestId`, `applicantDisplayName`, `applicantSuspended`, `requestedTier`, `status` and `submittedAt`. |
+| API-E-096 | Returns `200` with the summary fields plus `applicantNotes`, decimal-string `version`, nullable `decisionReason` and nullable `decidedAt`. Evidence retrieval and metadata require separate approval. |
+| API-E-098 | Requires `decision` (`approve`, `reject` or `request_more_information`), `reason` (1–500 Unicode code points after trimming), and decimal-string `expectedVersion`. Returns `200` with the updated detail. Stale versions return `409 STALE_VERSION`; a matching version on a closed or ineligible request returns `409 CONFLICT`. |
+
+All responses use the standard envelope with `meta.requestId`. Missing or invalid Admin sessions return `401`. Missing queue permission returns `403`; protected requests that are inaccessible or absent return `404`. Mutations require Origin/CSRF verification and a fresh authorization check before commit. Local development injects a synthetic session and verifies local origin. Production Origin and CSRF configuration remains pending.
+
+For local development, supply `ADMIN_DEVELOPMENT_EMAIL` using an `@example.test` identity and `ADMIN_DEVELOPMENT_PASSWORD` using a separate synthetic password of 16–1024 characters through process environment. Run `npm.cmd run dev:admin-verification` in `services/api` and `npm.cmd run dev:verification` in `apps/admin`, then open `http://127.0.0.1:5173`. The instance starts with synthetic records and resets on restart.
+
 ### 14.3 Admin-only Authentication security policies
 
 **Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; production route behavior remains fail-closed.
@@ -222,7 +236,9 @@ This subsection records the approved Admin-only security policies; it does not a
 - Login rate limiting: five failed logins for an account within 15 minutes trigger bounded progressive delay; ten failed attempts from an IP within five minutes trigger rate limiting. The response uses the common `429 RATE_LIMITED` error. Limiter storage and exact delay schedule remain PENDING.
 - TOTP secrets are encrypted at rest. Recovery codes: ten per Admin, displayed once, securely hashed, atomically consumed, and revoked on regeneration. A valid recovery code does not grant full Admin access until TOTP is re-enrolled.
 
-The following contract details remain PENDING: interpretation of the original P0/P1 browser-cookie restriction; cookie attributes beyond `Secure` and `HttpOnly`; session identifier rotation and refresh semantics; exact Origin allowlist and CSRF protocol/deployment configuration; password policy; encryption algorithm, key custody and provider; provisioning/operator authority; recovery-code and enrollment request/response shapes and routes; and API-DEC-002/API-DEC-005 decisions outside this Admin-only scope. No recovery-code endpoint or successful response is approved by this subsection. G-10 remains PENDING project-wide.
+The following contract details remain PENDING: interpretation of the original P0/P1 browser-cookie restriction; cookie attributes beyond `Secure` and `HttpOnly`; session identifier rotation and refresh semantics; exact Origin allowlist and CSRF protocol/deployment configuration; password policy; encryption algorithm, key custody and provider; provisioning/operator authority; recovery-code and enrollment request/response shapes and routes; and API-DEC-002/API-DEC-005 decisions outside this Admin-only scope. No production recovery-code endpoint or successful response is approved by this subsection. G-10 remains PENDING project-wide.
+
+The explicit loopback development server exercises approved policy with injected in-memory dependencies under `/api/dev/admin-auth`. It uses a synthetic identity, local Origin validation and `HttpOnly` development cookies over loopback HTTP, with encrypted factors and hashed recovery/session credentials held in process memory. The development transport, crypto configuration, delay schedule and request shapes are test choices. Production §14.1 serves its existing fail-closed responses.
 
 ---
 

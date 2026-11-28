@@ -2104,6 +2104,18 @@ This authorization does not resolve or override OD-10, AD-DEC-05, AD-DEC-08, OD-
 
 G-10 remains PENDING for project-wide development. OD-10, AD-DEC-05, AD-DEC-08 and all other unresolved decisions retain their existing statuses.
 
+### Owner-approved Tier 1 Verification scoped development — 2026-11-28
+
+**Status:** APPROVED FOR SCOPED DEVELOPMENT WITH INJECTED IN-MEMORY DEPENDENCIES.
+
+The project owner approved the Tier 1 portions of OD-10 and AD-DEC-02, the AD-DEC-05 reason policy, the AD-DEC-08 concurrent review policy, the API-E-095/096/098 contracts and the Admin authorization design in the preceding proposal. This approval leaves the broader R1 Admin inventory and project-wide decisions in their existing states.
+
+- Tier 1 review supports approve, reject and request more information from pending. Only a request for more information can return to pending on applicant resubmission. Rejection is terminal and blocks a new application in R1. Suspended applicants remain visible in the queue and cannot receive a decision. Decision confirmation states the consequence before submission.
+- Each decision requires 1–500 Unicode code points of applicant-visible plain text after trimming. The scope excludes internal notes.
+- The first valid decision wins. A required decimal version is compared while the request is locked. A stale version returns `409 STALE_VERSION`; a matching version on a closed or ineligible request returns `409 CONFLICT`. Replays follow the same rules and add no audit entries.
+- API Contract §14.2 records the scoped development contract. Admin access requires an active Full Admin opaque session, completed MFA and the relevant review permission. Recovery-restricted sessions are excluded. Mutation verification is required, and authorization is rechecked before commit.
+- Shared verification and audit physical schemas require joint review with Alvi. The approval covers injected repository, transaction and audit interfaces with synthetic data. Production routes remain fail-closed, and migration execution, real sessions, evidence retrieval and Participant implementation changes fall outside this authorization.
+
 ### Owner-approved Admin-only Authentication security policies — 2026-11-21
 
 **Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; NOT IMPLEMENTATION AUTHORIZATION.
