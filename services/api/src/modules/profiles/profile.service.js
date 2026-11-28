@@ -18,7 +18,7 @@ function responseShape(role, row, demoEnabled = false) {
   const p = row.profile;
   const common = { displayName: row.displayName, bio: p?.bio ?? null };
   let profileFields = common;
-  if (role === 'founder') profileFields = { ...common, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, durationMonths: e.duration_months })) };
+  if (role === 'founder') profileFields = { ...common, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, durationMonths: e.duration_months, industryCode: e.industry_code ?? null })) };
   if (role === 'investor') profileFields = { ...common, investorType: p?.investor_type ?? null, availableAmount: p?.available_amount ?? null, minAmount: p?.min_amount ?? null, maxAmount: p?.max_amount ?? null, locationPreference: p?.location_preference ?? null, involvementLevel: p?.involvement_level ?? null };
   if (role === 'professional') profileFields = { ...common, availabilityHoursPerWeek: p?.availability_hours_per_week ?? null, availableFrom: dateOnly(p?.available_from), compensationType: p?.compensation_type ?? null, compensationMin: p?.compensation_min ?? null, compensationMax: p?.compensation_max ?? null, equityPct: p?.equity_pct ?? null, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, organisation: e.organisation, durationMonths: e.duration_months })) };
   const fields = { ...profileFields, ...row.selections };

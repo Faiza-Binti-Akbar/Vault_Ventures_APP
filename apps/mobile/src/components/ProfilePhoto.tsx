@@ -9,8 +9,8 @@ import { Notice } from './Notice';
 
 const maxBytes = 5 * 1024 * 1024;
 
-export function ProfilePhoto({ editable = false }: { editable?: boolean }) {
-  const { authenticatedFetch } = useAuth();
+export function ProfilePhoto({ editable = false, compact = false }: { editable?: boolean; compact?: boolean }) {
+  const { account, authenticatedFetch } = useAuth();
   const [saved, setSaved] = useState<string>();
   const [draft, setDraft] = useState<ImagePicker.ImagePickerAsset>();
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export function ProfilePhoto({ editable = false }: { editable?: boolean }) {
       .catch((issue: Error) => { if (active) setError(issue.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [authenticatedFetch]);
+  }, [account?.accountId, authenticatedFetch]);
 
   async function run(operation: () => Promise<void>) {
     if (busy || loading) return;
@@ -38,9 +38,14 @@ export function ProfilePhoto({ editable = false }: { editable?: boolean }) {
   const uri = draft?.uri ?? saved;
   return <View style={styles.container}>
     {loading ? <ActivityIndicator /> : uri
-      ? <Image accessibilityLabel={draft ? 'Selected photo preview' : 'Profile photo'} source={{ uri }} style={styles.avatar} />
-      : <View style={[styles.avatar, styles.placeholder]}><Text>Profile avatar</Text></View>}
+      ? <Image accessibilityLabel={draft ? 'Selected photo preview' : 'Profile photo'} source={{ uri }} style={[styles.avatar, compact && styles.compactAvatar]} />
+      : <View style={[styles.avatar, compact && styles.compactAvatar, styles.placeholder]}><Text style={styles.placeholderText}>Your photo</Text></View>}
     {error ? <Notice tone="error" title="Profile photo" message={error} /> : null}
+    {error ? <Button label="Try photo again" disabled={loading || busy} onPress={() => void run(async () => {
+      const photo = await requestProfilePhoto(authenticatedFetch);
+      setSaved(photo);
+      setDraft(undefined);
+    })} variant="ghost" /> : null}
     {editable ? <>
       <Button label="Choose photo" disabled={loading || busy} onPress={() => void run(async () => {
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current });
@@ -71,5 +76,7 @@ export function ProfilePhoto({ editable = false }: { editable?: boolean }) {
 const styles = StyleSheet.create({
   container: { alignItems: 'stretch', gap: 10 },
   avatar: { width: 112, height: 112, borderRadius: 56, alignSelf: 'center' },
+  compactAvatar: { width: 88, height: 88, borderRadius: 44, alignSelf: 'auto' },
   placeholder: { backgroundColor: '#E5E9E4', alignItems: 'center', justifyContent: 'center' },
+  placeholderText: { color: '#33443D', fontSize: 12, fontWeight: '700' },
 });

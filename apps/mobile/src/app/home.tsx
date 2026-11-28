@@ -12,12 +12,14 @@ import { colors, radius } from '../theme';
 export default function HomeScreen() {
   const { account, authenticatedFetch, signOut } = useAuth();
   const [completion, setCompletion] = useState<ParticipantProfile['completeness']>();
+  const [profileError, setProfileError] = useState(false);
   useFocusEffect(useCallback(() => {
     let active = true;
     setCompletion(undefined);
+    setProfileError(false);
     void getMyProfile(authenticatedFetch)
-      .then((profile) => { if (active) setCompletion(profile.completeness); })
-      .catch(() => { if (active) setCompletion(undefined); });
+      .then((profile) => { if (active) { setCompletion(profile.completeness); setProfileError(false); } })
+      .catch(() => { if (active) { setCompletion(undefined); setProfileError(true); } });
     return () => { active = false; };
   }, [authenticatedFetch]));
 
@@ -25,7 +27,7 @@ export default function HomeScreen() {
     <AuthShell
       eyebrow="Authenticated participant"
       title="Welcome to Vault Ventures."
-      subtitle="Your local demonstration session is active and protected routes validate your current account status on the server."
+      subtitle="Keep your profile current so others can understand your experience and interests."
     >
       <View style={styles.card}>
         <Text style={styles.label}>SIGNED IN AS</Text>
@@ -35,15 +37,11 @@ export default function HomeScreen() {
         </Text>
       </View>
       {completion?.calculationStatus === 'demo' ? <View style={styles.card}>
-        <Text style={styles.label}>DEMO PROFILE COMPLETION · {completion.percentage}%</Text>
+        <Text style={styles.label}>{completion.percentage < 20 ? 'GET STARTED WITH YOUR PROFILE' : `PROFILE COMPLETION · ${completion.percentage}%`}</Text>
         {completion.percentage < 20 ? completion.missing.map((item) => <Text key={item} style={styles.meta}>• {item}</Text>) : null}
         {completion.missing.length ? <Button label="Complete profile" variant="secondary" onPress={() => router.push('/edit-profile')} /> : null}
       </View> : null}
-      <Notice
-        tone="demo"
-        title="Non-production session"
-        message="The 15-minute access token and rotating refresh session are provisional for this university demonstration."
-      />
+      {profileError ? <Notice tone="error" title="Profile progress unavailable" message="Your profile summary could not be loaded. Open My profile to try again." /> : null}
       <View style={styles.actions}>
         <Button label="My profile" onPress={() => router.push('/profile')} />
         <Button label="Sign out" onPress={() => void signOut()} variant="secondary" />

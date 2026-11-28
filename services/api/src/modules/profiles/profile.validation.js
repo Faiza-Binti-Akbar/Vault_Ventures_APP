@@ -65,7 +65,7 @@ function experiences(value, professional, fields) {
     }
     const allowed = professional
       ? new Set(['roleTitle', 'organisation', 'durationMonths'])
-      : new Set(['roleTitle', 'durationMonths']);
+      : new Set(['roleTitle', 'durationMonths', 'industryCode']);
     Object.keys(item).filter((key) => !allowed.has(key)).forEach((key) =>
       fields.push(fieldError(`experiences[${index}].${key}`, 'Unknown field.')),
     );
@@ -73,6 +73,9 @@ function experiences(value, professional, fields) {
       fields.push(fieldError(`experiences[${index}].roleTitle`, 'Role title is required and must be at most 120 characters.'));
     }
     optionalText(item.organisation, `experiences[${index}].organisation`, fields, 160);
+    if (!professional && (typeof item.industryCode !== 'string' || !/^[a-z0-9_]{1,60}$/i.test(item.industryCode.trim()))) {
+      fields.push(fieldError(`experiences[${index}].industryCode`, 'Select an industry from the available catalog.'));
+    }
     if (item.durationMonths !== undefined && item.durationMonths !== null &&
       (!Number.isInteger(item.durationMonths) || item.durationMonths < 0 || item.durationMonths > 1200)) {
       fields.push(fieldError(`experiences[${index}].durationMonths`, 'Duration must be 0 to 1200 whole months.'));

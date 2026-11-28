@@ -1,10 +1,10 @@
 const { validateProfileRange } = require('./profile.validation');
 const { ApiError } = require('../../middleware/api-error');
 const { VERSION: ROLE_VERSION, accountRoles, resolveRole, mutateRole } = require('./profile.roles');
-const { fields: catalogFields, listCatalog, readSelections, writeSelections } = require('./profile.catalog');
+const { fields: catalogFields, listCatalog, readSelections, writeSelections, entryId } = require('./profile.catalog');
 
-const REQUIRED_PROFILE_MIGRATION = '20261122120000_m04_participant_profiles';
-const CATALOG_MIGRATION = '20261128120100_participant_profile_demo_catalog';
+const REQUIRED_PROFILE_MIGRATION = '20261129120000_founder_experience_industry';
+const CATALOG_MIGRATION = '20261128120000_participant_profile_catalog_schema';
 
 const PROFILE_TABLE = {
   founder: 'founder_profiles', investor: 'investor_profiles', professional: 'professional_profiles',
@@ -14,7 +14,7 @@ async function saveExperiences(connection, role, profileId, experiences) {
   const table = role === 'founder' ? 'founder_experiences' : 'professional_experiences';
   const ownerColumn = role === 'founder' ? 'founder_profile_id' : 'professional_profile_id';
   const columns = role === 'founder'
-    ? ['role_title', 'duration_months']
+    ? ['role_title', 'duration_months', 'industry_entry_id']
     : ['role_title', 'duration_months', 'organisation'];
   const [existing] = await connection.execute(
     `SELECT id, sort_order, ${columns.join(', ')} FROM ${table}
@@ -24,6 +24,7 @@ async function saveExperiences(connection, role, profileId, experiences) {
   for (const [index, item] of experiences.entries()) {
     const values = [item.roleTitle.trim(), item.durationMonths ?? null];
     if (role === 'professional') values.push(item.organisation?.trim() || null);
+    else values.push(await entryId(connection, 'industry', item.industryCode.trim().toLowerCase(), `experiences[${index}].industryCode`));
     const match = remaining.findIndex((row) => columns.every((column, i) => row[column] === values[i]));
     if (match >= 0) {
       const [row] = remaining.splice(match, 1);
@@ -85,7 +86,9 @@ class MySqlProfileRepository {
     const [profileRows] = await this.pool.execute(`SELECT * FROM ${table} WHERE account_role_id = ? LIMIT 1`, [accountRoleId]);
     const profile = profileRows[0] ?? null;
     let experienceRows = [];
-    if (profile && role === 'founder') [experienceRows] = await this.pool.execute('SELECT role_title, duration_months FROM founder_experiences WHERE founder_profile_id = ? ORDER BY sort_order, id', [profile.id]);
+    if (profile && role === 'founder') [experienceRows] = await this.pool.execute(`SELECT x.role_title, x.duration_months, e.value_code AS industry_code
+      FROM founder_experiences x LEFT JOIN reference_list_entries e ON e.id = x.industry_entry_id
+      WHERE x.founder_profile_id = ? ORDER BY x.sort_order, x.id`, [profile.id]);
     if (profile && role === 'professional') [experienceRows] = await this.pool.execute('SELECT role_title, organisation, duration_months FROM professional_experiences WHERE professional_profile_id = ? ORDER BY sort_order, id', [profile.id]);
     const selections = profile && role !== 'founder' && await this.catalogReady()
       ? await readSelections(this.pool, role, profile) : {};
@@ -93,7 +96,8 @@ class MySqlProfileRepository {
   }
   async updateProfile({ accountDbId, accountRoleId, role, input }) {
     const checkActive = await this.roleReady();
-    const writesCatalog = catalogFields.some((field) => Object.hasOwn(input, field));
+    const writesCatalog = catalogFields.some((field) => Object.hasOwn(input, field)) ||
+      (role === 'founder' && Object.hasOwn(input, 'experiences'));
     if (writesCatalog && !(await this.catalogReady())) throw new ApiError(503, 'PROFILE_CATALOG_REQUIRED', 'Profile catalog is not installed');
     const connection = await this.pool.getConnection();
     try {

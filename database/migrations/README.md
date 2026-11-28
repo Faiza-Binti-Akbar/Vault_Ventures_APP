@@ -17,6 +17,8 @@ in `schema_migrations` so an applied file is never silently rerun or edited.
 
 ## Rollback policy
 
+The default runner skips execution of `20261128120100_participant_profile_demo_catalog.sql` while still checking its checksum if already recorded. Explicit demo execution requires both `ALLOW_MIGRATIONS=true` and a process-local `ALLOW_DEMO_PROFILE_CATALOG=true`, and targets only `127.0.0.1:3307/vault_ventures_mobile`. This matches the existing local demo legal-seed target. Keep the demo flag out of environment files. The catalog schema and Founder industry FK do not require demo rows.
+
 - Production migrations are forward-only. Correct an applied migration with a new reviewed migration; never edit or delete migration history.
 - A rollback must be designed and reviewed separately before a deployment when safe reversal is possible.
 - Never run automatic database creation, dropping, destructive rollback, or migration execution from application startup.
@@ -37,7 +39,9 @@ Bases: Participant M01–M04 at `ea6b6f5ff18a0882857e2c2f59dad369d239d924` and F
 Candidate execution order, after joint review and explicit authorization for the named database:
 
 1. Verify M01 → M02 → M03 → M04 and their history/checksums. An existing database with those migrations already applied must retain that history.
-2. On the local demo only: `20261128120000_participant_profile_catalog_schema` → `20261128120100_participant_profile_demo_catalog` → `20261128120200_participant_profile_photos` → `20261128120300_participant_active_role` → `20261128120400_participant_profile_m04_corrections`. The current runner discovers every timestamped SQL file, including the demo seed. A non-demo execution manifest must be agreed separately.
+2. Apply the Participant Profile sequence: `20261128120000_participant_profile_catalog_schema` → optional, separately authorized `20261128120100_participant_profile_demo_catalog` → `20261128120200_participant_profile_photos` → `20261128120300_participant_active_role` → `20261128120400_participant_profile_m04_corrections` → `20261129120000_founder_experience_industry`. The final migration adds a nullable Founder-experience industry relationship. New Founder experience writes require an active industry catalog entry.
+
+Faiza's Step 18 handover at `7c2e930aa6b0380f4fc033738628776c84e49a61` confirms that the Admin adapters require the draft schemas in steps 3–5 below. Its nine tracked Participant SQL files match the shared pre-Step 3.9 sequence. The Founder industry migration depends on the catalog schema and M04, while its FK does not depend on the optional seed.
 3. After approval and assignment of immutable filenames: DB-E003 Admin identity → DB-E053 audit plus grants → Admin factors and recovery → DB-E005 extension after M03 and DB-E003 → account suspension version and its transactional audit/revocation integration. Provisioning and emergency recovery have distinct human approvals.
 4. DB-E017 protected file metadata → DB-E018 verification requests → DB-E019 evidence links and DB-E020 events. DB-E018/E020 depend on DB-E003 and M02; DB-E019 needs DB-E017 and DB-E018. Enable the combined verification workflow only when request, event, audit and authorized evidence paths are ready.
 5. DB-E021 Business foundation, including a reviewed listing suspension field → listing version extension → DB-E026 moderation history, with DB-E003 and audit already available. This stage depends on separate Business and moderation decisions.

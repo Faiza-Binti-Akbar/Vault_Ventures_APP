@@ -1,3 +1,4 @@
+const demoCatalogAuthorized = process.env.ALLOW_DEMO_PROFILE_CATALOG === 'true';
 require('dotenv').config();
 
 const crypto = require('node:crypto');
@@ -9,6 +10,7 @@ const mysql = require('mysql2/promise');
 const MIGRATIONS_DIRECTORY = path.resolve(__dirname, '../../../database/migrations');
 const MIGRATION_NAME = /^(\d{14}_[a-z0-9_]+)\.sql$/;
 const LOCK_NAME = 'vault_ventures_migrations';
+const DEMO_CATALOG = '20261128120100_participant_profile_demo_catalog';
 
 function databaseOptions() {
   const required = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
@@ -46,7 +48,7 @@ async function loadMigrations(directory = MIGRATIONS_DIRECTORY) {
   );
 }
 
-async function runMigrations({ connection, migrations, log = console.log }) {
+async function runMigrations({ connection, migrations, includeDemoCatalog = false, log = console.log }) {
   await connection.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        version VARCHAR(100) NOT NULL,
@@ -74,6 +76,10 @@ async function runMigrations({ connection, migrations, log = console.log }) {
         log(`Already applied, not rerun: ${migration.version}`);
         continue;
       }
+      if (migration.version === DEMO_CATALOG && !includeDemoCatalog) {
+        log(`Skipped demo catalog: ${migration.version}`);
+        continue;
+      }
 
       // MySQL DDL can cause implicit commits. History is recorded only after the
       // complete trusted migration file succeeds; a partial failure requires review.
@@ -95,9 +101,17 @@ async function main() {
       'Migration execution is disabled. Set ALLOW_MIGRATIONS=true only after explicit authorization.',
     );
   }
-  const connection = await mysql.createConnection(databaseOptions());
+  const options = databaseOptions();
+  if (options.database.toLowerCase() === 'vault_ventures') {
+    throw new Error('Refusing migration against the legacy database.');
+  }
+  if (demoCatalogAuthorized && (options.host !== '127.0.0.1' || options.port !== 3307 ||
+    options.database !== 'vault_ventures_mobile')) {
+    throw new Error('Demo profile catalog requires 127.0.0.1:3307/vault_ventures_mobile.');
+  }
+  const connection = await mysql.createConnection(options);
   try {
-    await runMigrations({ connection, migrations: await loadMigrations() });
+    await runMigrations({ connection, migrations: await loadMigrations(), includeDemoCatalog: demoCatalogAuthorized });
   } finally {
     await connection.end();
   }

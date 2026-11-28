@@ -48,6 +48,7 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261128120200_participant_profile_photos',
       '20261128120300_participant_active_role',
       '20261128120400_participant_profile_m04_corrections',
+      '20261129120000_founder_experience_industry',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -61,6 +62,10 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
   assert.equal((correction.match(/ON DELETE RESTRICT ON UPDATE RESTRICT/g) ?? []).length, 2);
   assert.equal((correction.match(/DECIMAL\(18,2\)/g) ?? []).length, 5);
   assert.doesNotMatch(correction, /ON DELETE CASCADE/i);
+  const founderIndustry = migrations.find(({ version }) => version === '20261129120000_founder_experience_industry').sql;
+  assert.match(founderIndustry, /ADD COLUMN industry_entry_id BIGINT UNSIGNED NULL/);
+  assert.match(founderIndustry, /REFERENCES reference_list_entries\(id\)/);
+  assert.match(founderIndustry, /ON DELETE RESTRICT ON UPDATE RESTRICT/);
 });
 
 test('migration history prevents silent reruns', async () => {
@@ -68,7 +73,7 @@ test('migration history prevents silent reruns', async () => {
   const migrations = await loadMigrations(migrationDirectory);
   const logs = [];
 
-  await runMigrations({ connection, migrations, log: (message) => logs.push(message) });
+  await runMigrations({ connection, migrations, includeDemoCatalog: true, log: (message) => logs.push(message) });
   assert.equal(connection.migrationSql.length, migrations.length);
   assert.equal(connection.applied.size, migrations.length);
 
@@ -87,6 +92,20 @@ test('changed checksum for an applied migration fails closed', async () => {
     /Applied migration checksum mismatch/,
   );
   assert.equal(connection.migrationSql.length, 0);
+});
+
+test('default run skips the demo seed and explicit opt-in can apply it later', async () => {
+  const connection = migrationConnection();
+  const migrations = await loadMigrations(migrationDirectory);
+  const seed = migrations.find(({ version }) => version.endsWith('_demo_catalog'));
+  const log = () => {};
+  await runMigrations({ connection, migrations, log });
+  assert.equal(connection.applied.has(seed.version), false);
+  assert.equal(connection.migrationSql.includes(seed.sql), false);
+  await runMigrations({ connection, migrations, log, includeDemoCatalog: true });
+  assert.equal(connection.applied.get(seed.version), seed.checksum);
+  connection.applied.set(seed.version, 'mismatch');
+  await assert.rejects(runMigrations({ connection, migrations, log }), /checksum mismatch/);
 });
 
 test('migration checksum is stable across LF and CRLF checkouts', async () => {

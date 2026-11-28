@@ -11,7 +11,7 @@ test('demo completion recalculates after save and ignores profile photo and veri
   assert.deepEqual(updated.completeness, {
     calculationStatus: 'demo', percentage: 67, missing: ['Add structured experience'],
   });
-  const complete = await service.update(10, { experiences: [{ roleTitle: 'Engineer' }] });
+  const complete = await service.update(10, { experiences: [{ roleTitle: 'Engineer', industryCode: 'technology' }] });
   assert.equal(complete.completeness.percentage, 100);
 });
 
@@ -61,13 +61,14 @@ test('experience edits preserve matching rows and scope changed rows to the owni
       async beginTransaction() {},
       async execute(sql, args) {
         if (sql.startsWith('SELECT compensation')) return [[{}]];
+        if (sql.startsWith('SELECT id FROM reference_list_entries')) return [[{ id: 17 }]];
         if (sql.startsWith('SELECT id FROM')) return [[{ id: 30 }]];
         if (sql.startsWith('SELECT id, sort_order')) {
           assert.match(sql, new RegExp('WHERE ' + owner + ' = \\?'));
           assert.deepEqual(args, [30]);
           return [[
-            { id: 41, sort_order: 0, role_title: 'Old entry', duration_months: null, organisation: null },
-            { id: 42, sort_order: 1, role_title: 'Retained', duration_months: 12, organisation: null },
+            { id: 41, sort_order: 0, role_title: 'Old entry', duration_months: null, organisation: null, industry_entry_id: 17 },
+            { id: 42, sort_order: 1, role_title: 'Retained', duration_months: 12, organisation: null, industry_entry_id: 17 },
           ]];
         }
         if (sql.includes('_experiences')) writes.push([sql.split(' ')[0], args]);
@@ -77,13 +78,18 @@ test('experience edits preserve matching rows and scope changed rows to the owni
       async rollback() { assert.fail('Unexpected rollback'); },
       release() {},
     };
-    const repository = new MySqlProfileRepository({ async getConnection() { return connection; } });
+    const repository = new MySqlProfileRepository({
+      async execute() { return [[{ version: '20261128120100_participant_profile_demo_catalog' }]]; },
+      async getConnection() { return connection; },
+    });
     await repository.updateProfile({ accountDbId: 10, accountRoleId: 20, role, input: {
-      experiences: [{ roleTitle: 'Retained', durationMonths: 12 }, { roleTitle: 'New entry' }],
+      experiences: role === 'founder'
+        ? [{ roleTitle: 'Retained', durationMonths: 12, industryCode: 'technology' }, { roleTitle: 'New entry', industryCode: 'technology' }]
+        : [{ roleTitle: 'Retained', durationMonths: 12 }, { roleTitle: 'New entry' }],
     } });
     assert.deepEqual(writes, [
       ['UPDATE', [0, 42, 30]],
-      ['INSERT', role === 'founder' ? [30, 'New entry', null, 1] : [30, 'New entry', null, null, 1]],
+      ['INSERT', role === 'founder' ? [30, 'New entry', null, 17, 1] : [30, 'New entry', null, null, 1]],
       ['DELETE', [41, 30]],
     ]);
   }
@@ -109,7 +115,7 @@ class MemoryProfileRepository {
     const map = { investorType: 'investor_type', availableAmount: 'available_amount', minAmount: 'min_amount', maxAmount: 'max_amount', locationPreference: 'location_preference', involvementLevel: 'involvement_level', availabilityHoursPerWeek: 'availability_hours_per_week', availableFrom: 'available_from', compensationType: 'compensation_type', compensationMin: 'compensation_min', compensationMax: 'compensation_max', equityPct: 'equity_pct' };
     if (Object.hasOwn(input, 'bio')) this.row.profile.bio = input.bio;
     Object.entries(map).forEach(([source, target]) => { if (Object.hasOwn(input, source)) this.row.profile[target] = input[source]; });
-    if (input.experiences) this.row.experiences = input.experiences.map((item) => ({ role_title: item.roleTitle, organisation: item.organisation ?? null, duration_months: item.durationMonths ?? null }));
+    if (input.experiences) this.row.experiences = input.experiences.map((item) => ({ role_title: item.roleTitle, organisation: item.organisation ?? null, duration_months: item.durationMonths ?? null, industry_code: item.industryCode ?? null }));
   }
 }
 
@@ -119,9 +125,10 @@ test('founder reads empty own profile and updates only defined fields', async ()
   const empty = await service.get(10);
   assert.equal(empty.roleCode, 'founder');
   assert.equal(empty.completeness.percentage, null);
-  const result = await service.update(10, { displayName: 'Founder Test', bio: 'Background', experiences: [{ roleTitle: 'Builder', durationMonths: 24 }] });
+  const result = await service.update(10, { displayName: 'Founder Test', bio: 'Background', experiences: [{ roleTitle: 'Builder', durationMonths: 24, industryCode: 'technology' }] });
   assert.equal(result.profileFields.displayName, 'Founder Test');
   assert.equal(result.profileFields.experiences[0].roleTitle, 'Builder');
+  assert.equal(result.profileFields.experiences[0].industryCode, 'technology');
 });
 
 test('investor validates non-negative BDT range and rejects unknown fields', async () => {

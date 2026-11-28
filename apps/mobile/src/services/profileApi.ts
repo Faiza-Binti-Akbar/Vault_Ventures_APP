@@ -1,4 +1,4 @@
-export type Experience = { roleTitle: string; organisation?: string | null; durationMonths?: number | null };
+export type Experience = { roleTitle: string; organisation?: string | null; durationMonths?: number | null; industryCode?: string | null };
 export type ProfileFields = {
   displayName: string | null;
   bio: string | null;
@@ -31,13 +31,16 @@ type AuthFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 function baseUrl() {
   const value = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
-  if (!value) throw new Error('API address is not configured.');
+  if (!value) throw new Error('Your profile service is temporarily unavailable.');
   return value.replace(/\/$/, '');
 }
 async function parse(response: Response): Promise<ParticipantProfile> {
   const envelope = await response.json().catch(() => ({})) as { data?: ParticipantProfile; error?: { message?: string; fields?: { field?: string; message?: string }[] } };
   if (!response.ok || !envelope.data) {
-    const error = new Error(envelope.error?.message ?? 'Profile request could not be completed.') as Error & { fieldErrors?: Record<string, string> };
+    const message = response.status === 503
+      ? 'This profile feature is temporarily unavailable. Please try again later.'
+      : envelope.error?.message ?? 'Your profile could not be loaded.';
+    const error = new Error(message) as Error & { fieldErrors?: Record<string, string> };
     error.fieldErrors = Object.fromEntries((envelope.error?.fields ?? []).filter((item) => item.field && item.message).map((item) => [item.field as string, item.message as string]));
     throw error;
   }
@@ -79,7 +82,12 @@ export async function requestProfilePhoto(authFetch: AuthFetch, method: 'GET' | 
   const payload = await response.json().catch(() => ({})) as {
     data?: { mediaType: string; base64: string } | null; error?: { message?: string };
   };
-  if (!response.ok) throw new Error(payload.error?.message ?? 'Profile photo request failed.');
+  if (!response.ok) {
+    const message = response.status === 503
+      ? 'Profile photos are temporarily unavailable. Please try again later.'
+      : payload.error?.message ?? 'Your profile photo could not be updated.';
+    throw new Error(message);
+  }
   return payload.data ? `data:${payload.data.mediaType};base64,${payload.data.base64}` : undefined;
 }
 export async function getProfileCatalog(authFetch: AuthFetch, list: string): Promise<CatalogEntry[]> {

@@ -95,4 +95,4 @@ async function readSelections(connection, role, profile) {
   return {};
 }
 
-module.exports = { fields, normalizeSelections, listCatalog, writeSelections, readSelections };
+module.exports = { fields, normalizeSelections, listCatalog, writeSelections, readSelections, entryId };
