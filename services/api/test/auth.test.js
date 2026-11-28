@@ -101,6 +101,14 @@ test('refresh validates the provisional extension payload', async () => {
   assertValidationError(result, 'refreshToken');
 });
 
+test('participant profile endpoint requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/me/profile`);
+  const payload = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(payload.error.code, 'AUTHENTICATION_REQUIRED');
+  assert.match(payload.meta.requestId, /^req_/);
+});
+
 test('registration rejects a missing email', async () => {
   const result = await post('/api/v1/auth/register', {
     password: 'synthetic-test-value',

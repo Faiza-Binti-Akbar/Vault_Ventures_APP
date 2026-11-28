@@ -33,11 +33,14 @@ async function loadMigrations(directory = MIGRATIONS_DIRECTORY) {
   return Promise.all(
     names.map(async (name) => {
       const sql = await fs.readFile(path.join(directory, name), 'utf8');
+      // Git may materialize the same reviewed SQL with CRLF on Windows and LF
+      // elsewhere. Migration identity is content-based, not checkout-EOL-based.
+      const canonicalSql = sql.replace(/\r\n/g, '\n');
       return {
         version: name.match(MIGRATION_NAME)[1],
         name,
         sql,
-        checksum: crypto.createHash('sha256').update(sql).digest('hex'),
+        checksum: crypto.createHash('sha256').update(canonicalSql).digest('hex'),
       };
     }),
   );

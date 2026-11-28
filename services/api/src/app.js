@@ -10,6 +10,7 @@ const { createAdminAuthRouter } = require('./modules/admin-auth/admin-auth.route
 const {
   createAdminVerificationQueueRouter,
 } = require('./modules/admin-verification-queue/admin-verification-queue.routes');
+const profileRouter = require('./modules/profiles/profile.routes');
 const {
   getParticipant,
   participantAuth,
@@ -40,6 +41,7 @@ app.use(
   createAdminVerificationQueueRouter(),
 );
 app.get('/api/v1/me', participantAuth, getParticipant);
+app.use('/api/v1/me/profile', profileRouter);
 
 app.use((req, res, next) => {
   next(new ApiError(404, 'NOT_FOUND', 'Route not found'));
