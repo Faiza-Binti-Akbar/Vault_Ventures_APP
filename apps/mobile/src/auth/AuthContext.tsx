@@ -1,5 +1,3 @@
-import * as SecureStore from 'expo-secure-store';
-import { router, useSegments } from 'expo-router';
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import {
@@ -10,12 +8,14 @@ import {
   logoutParticipant,
   refreshParticipant,
 } from '../services/authApi';
-
-const SESSION_KEY = 'vault_ventures.participant_session.v1';
+import { isExpiredSession, isRejectedSession, readStoredSession, restoreValidatedSession } from './sessionRecovery';
+import { clearSession, loadSession, saveSession } from './sessionStorage';
 
 type AuthContextValue = {
   account?: ParticipantAccount;
   restoring: boolean;
+  recoveryRequired: boolean;
+  retrySession(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   authenticatedFetch(path: string, init?: RequestInit): Promise<Response>;
@@ -24,75 +24,88 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-async function saveSession(session: AuthSession) {
-  await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
-}
-
-async function clearSession() {
-  await SecureStore.deleteItemAsync(SESSION_KEY);
-}
-
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession>();
   const [restoring, setRestoring] = useState(true);
+  const [recoveryRequired, setRecoveryRequired] = useState(false);
   const renewal = useRef<{ token: string; promise: Promise<AuthSession> } | null>(null);
-  const segments = useSegments();
+  const restoringNow = useRef(false);
+  const pendingStorage = useRef<AuthSession>(undefined);
+  const sessionGeneration = useRef(0);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const stored = await SecureStore.getItemAsync(SESSION_KEY);
-        if (!stored) return;
-        const candidate = JSON.parse(stored) as AuthSession;
-        try {
-          const account = await getParticipant(candidate.accessToken);
-          setSession({ ...candidate, account });
-        } catch {
-          const renewed = await refreshParticipant(candidate.refreshToken);
+  const retrySession = useCallback(async () => {
+    if (restoringNow.current) return;
+    restoringNow.current = true;
+    sessionGeneration.current += 1;
+    setRestoring(true);
+    setRecoveryRequired(false);
+    try {
+      const stored = pendingStorage.current ? null : await loadSession();
+      const candidate = pendingStorage.current ?? (stored ? readStoredSession<AuthSession>(stored) : undefined);
+      if (stored !== null && !candidate) await clearSession();
+      const restored = candidate && await restoreValidatedSession(
+        candidate, getParticipant, refreshParticipant, async (renewed) => {
+          pendingStorage.current = renewed;
           await saveSession(renewed);
-          setSession(renewed);
-        }
-      } catch {
-        await clearSession();
-      } finally {
-        setRestoring(false);
+          pendingStorage.current = undefined;
+        },
+      );
+      if (pendingStorage.current && restored) {
+        await saveSession(restored);
+        pendingStorage.current = undefined;
       }
-    })();
+      setSession(restored);
+    } catch (error) {
+      if (isRejectedSession(error)) {
+        pendingStorage.current = undefined;
+        setSession(undefined);
+        await clearSession().catch(() => undefined);
+      } else {
+        setRecoveryRequired(true);
+      }
+    } finally {
+      renewal.current = null;
+      restoringNow.current = false;
+      setRestoring(false);
+    }
   }, []);
 
   useEffect(() => {
-    if (restoring) return;
-    const currentRoute = segments[0];
-    const protectedRoutes = new Set(['home', 'profile', 'edit-profile']);
-    const isProtectedRoute = protectedRoutes.has(currentRoute);
-    if (session && !isProtectedRoute) router.replace('/home');
-    if (!session && isProtectedRoute) router.replace('/login');
-  }, [restoring, segments, session]);
+    void retrySession();
+  }, [retrySession]);
 
   async function signIn(email: string, password: string) {
     const next = await loginParticipant(email, password);
     await saveSession(next);
+    sessionGeneration.current += 1;
     renewal.current = null;
     setSession(next);
   }
 
   async function signOut() {
     const current = session;
+    const inFlight = renewal.current;
+    sessionGeneration.current += 1;
+    renewal.current = null;
+    pendingStorage.current = undefined;
+    setRestoring(true);
+    setSession(undefined);
     try {
-      if (current) {
+      const active = await inFlight?.promise.catch(() => undefined) ?? current;
+      await clearSession();
+      if (active) {
         try {
-          await logoutParticipant(current.accessToken);
-        } catch {
-          // An expired access token cannot identify the current server session.
-          // Rotate once, then revoke the newly current member of the same family.
-          const renewed = await refreshParticipant(current.refreshToken);
+          await logoutParticipant(active.accessToken);
+        } catch (error) {
+          if (!isRejectedSession(error) || !isExpiredSession((error as { status?: number }).status)) return;
+          const renewed = await refreshParticipant(active.refreshToken);
           await logoutParticipant(renewed.accessToken);
         }
       }
+    } catch {
+      // Local sign-out still completes if the server cannot be reached.
     } finally {
-      renewal.current = null;
-      await clearSession();
-      setSession(undefined);
+      setRestoring(false);
     }
   }
 
@@ -100,25 +113,50 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const refreshToken = session?.refreshToken;
   const authenticatedFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     if (!accessToken || !refreshToken) throw new Error('Authentication is required.');
+    const generation = sessionGeneration.current;
     const send = (accessToken: string) => fetch(path, {
       ...init,
       headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
     });
     const response = await send(accessToken);
-    if (response.status !== 401) return response;
+    async function invalidateIfCurrent(response: Response) {
+      if (response.status !== 403 && response.status !== 423 && !isExpiredSession(response.status)) return;
+      const body = response.status === 403 ? await response.clone().json().catch(() => null) : null;
+      if (generation !== sessionGeneration.current ||
+          !isRejectedSession({ status: response.status, code: body?.error?.code })) return;
+      sessionGeneration.current += 1;
+      renewal.current = null;
+      pendingStorage.current = undefined;
+      setSession(undefined);
+      await clearSession().catch(() => undefined);
+    }
+    if (!isExpiredSession(response.status)) {
+      await invalidateIfCurrent(response);
+      return response;
+    }
+    if (generation !== sessionGeneration.current) return response;
     if (renewal.current?.token !== refreshToken) {
       const rotate = async () => {
         try {
           const renewed = await refreshParticipant(refreshToken);
           if (renewal.current?.token === refreshToken) {
+            pendingStorage.current = renewed;
             await saveSession(renewed);
+            pendingStorage.current = undefined;
             setSession((current) => current?.refreshToken === refreshToken ? renewed : current);
           }
           return renewed;
         } catch (error) {
           if (renewal.current?.token === refreshToken) {
-            await clearSession();
-            setSession((current) => current?.refreshToken === refreshToken ? undefined : current);
+            if (isRejectedSession(error)) {
+              sessionGeneration.current += 1;
+              renewal.current = null;
+              pendingStorage.current = undefined;
+              setSession((current) => current?.refreshToken === refreshToken ? undefined : current);
+              await clearSession().catch(() => undefined);
+            } else {
+              setRecoveryRequired(true);
+            }
           }
           throw error;
         }
@@ -126,7 +164,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       renewal.current = { token: refreshToken, promise: rotate() };
     }
     const renewed = await renewal.current.promise;
-    return send(renewed.accessToken);
+    if (generation !== sessionGeneration.current) return response;
+    const retried = await send(renewed.accessToken);
+    await invalidateIfCurrent(retried);
+    return retried;
   }, [accessToken, refreshToken]);
 
   const syncParticipantRoles = useCallback((accountId: string, roles: ParticipantAccount['roles']) => {
@@ -138,7 +179,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ account: session?.account, restoring, signIn, signOut, authenticatedFetch, syncParticipantRoles }}>
+    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, retrySession, signIn, signOut, authenticatedFetch, syncParticipantRoles }}>
       {children}
     </AuthContext.Provider>
   );

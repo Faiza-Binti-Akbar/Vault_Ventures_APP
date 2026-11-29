@@ -42,7 +42,12 @@ type ErrorEnvelope = {
 };
 
 export class RegistrationApiError extends Error {
-  constructor(message: string, readonly fieldErrors: Record<string, string> = {}) {
+  constructor(
+    message: string,
+    readonly fieldErrors: Record<string, string> = {},
+    readonly status?: number,
+    readonly code?: string,
+  ) {
     super(message);
     this.name = 'RegistrationApiError';
   }
@@ -72,6 +77,8 @@ async function readEnvelope<T>(response: Response): Promise<T> {
     throw new RegistrationApiError(
       apiError?.message ?? 'The request could not be completed.',
       fieldErrors,
+      response.status,
+      apiError?.code,
     );
   }
   const data = (envelope as { data?: T }).data;
