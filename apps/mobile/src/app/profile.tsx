@@ -171,6 +171,14 @@ export default function ProfileScreen() {
       <View style={styles.card}>
         <Text style={styles.section}>About you</Text>
         <Text style={styles.bio}>{fields?.bio || 'No introduction added yet.'}</Text>
+        {fields?.phone ? <Text style={styles.detail}>Phone: {fields.phone}</Text> : null}
+        {fields?.location ? <Text style={styles.detail}>Location: {fields.location}</Text> : null}
+        {fields?.occupation ? <Text style={styles.detail}>Current occupation: {fields.occupation}</Text> : null}
+        {fields?.signupIndustry ? <Text style={styles.detail}>Industry: {fields.signupIndustry}</Text> : null}
+        {fields?.relevantExperience ? <Text style={styles.detail}>Relevant experience: {fields.relevantExperience}</Text> : null}
+        {fields?.professionalTitle ? <Text style={styles.detail}>Professional title: {fields.professionalTitle}</Text> : null}
+        {fields?.experienceLevel ? <Text style={styles.detail}>Experience level: {readableCode(fields.experienceLevel)}</Text> : null}
+        {fields?.primarySkills?.length ? <Text style={styles.detail}>Primary skills: {fields.primarySkills.join(', ')}</Text> : null}
       </View>
 
       {profile.roleCode === 'investor' ? <>

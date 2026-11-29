@@ -82,7 +82,14 @@ class MySqlProfileRepository {
   }
   async getProfile(accountDbId, accountRoleId, role) {
     const table = PROFILE_TABLE[role];
-    const [accountRows] = await this.pool.execute('SELECT display_name FROM accounts WHERE id = ? LIMIT 1', [accountDbId]);
+    const [signupMigrations] = await this.pool.execute(
+      'SELECT version FROM schema_migrations WHERE version = ?', ['20261129130000_participant_signup_profile'],
+    );
+    const signupReady = signupMigrations.length > 0;
+    const [accountRows] = await this.pool.execute(
+      signupReady ? 'SELECT display_name, phone_e164, location FROM accounts WHERE id = ? LIMIT 1'
+        : 'SELECT display_name FROM accounts WHERE id = ? LIMIT 1', [accountDbId],
+    );
     const [profileRows] = await this.pool.execute(`SELECT * FROM ${table} WHERE account_role_id = ? LIMIT 1`, [accountRoleId]);
     const profile = profileRows[0] ?? null;
     let experienceRows = [];
@@ -92,6 +99,18 @@ class MySqlProfileRepository {
     if (profile && role === 'professional') [experienceRows] = await this.pool.execute('SELECT role_title, organisation, duration_months FROM professional_experiences WHERE professional_profile_id = ? ORDER BY sort_order, id', [profile.id]);
     const selections = profile && role !== 'founder' && await this.catalogReady()
       ? await readSelections(this.pool, role, profile) : {};
+    if (signupReady) {
+      selections.phone = accountRows[0]?.phone_e164 ?? null;
+      selections.location = accountRows[0]?.location ?? null;
+      if (role === 'founder' && profile?.signup_industry_id) {
+        const [[industry]] = await this.pool.execute('SELECT label FROM reference_list_entries WHERE id = ?', [profile.signup_industry_id]);
+        Object.assign(selections, { occupation: profile.current_occupation, signupIndustry: industry?.label, relevantExperience: profile.relevant_experience });
+      }
+      if (role === 'professional' && profile?.professional_title) {
+        const [skills] = await this.pool.execute('SELECT e.label FROM professional_primary_skills s JOIN reference_list_entries e ON e.id = s.skill_entry_id WHERE s.professional_profile_id = ? ORDER BY e.sort_order, e.id', [profile.id]);
+        Object.assign(selections, { professionalTitle: profile.professional_title, experienceLevel: profile.experience_level, primarySkills: skills.map(({ label }) => label) });
+      }
+    }
     return { displayName: accountRows[0]?.display_name ?? null, profile, experiences: experienceRows, selections };
   }
   async updateProfile({ accountDbId, accountRoleId, role, input }) {

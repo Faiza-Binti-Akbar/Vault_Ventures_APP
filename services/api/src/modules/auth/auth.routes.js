@@ -17,7 +17,9 @@ const {
 
 const router = express.Router();
 
-router.post('/register', validateRegistrationRequest, registerParticipant);
+const { getSignupResources, validateSignup } = require('./signup');
+router.get('/signup-resources', getSignupResources);
+router.post('/register', validateRegistrationRequest, validateSignup, registerParticipant);
 router.post('/login', validateLoginRequest, loginParticipant);
 // Provisional non-production extension: the draft API Contract does not define refresh.
 router.post('/refresh', validateRefreshRequest, refreshParticipant);

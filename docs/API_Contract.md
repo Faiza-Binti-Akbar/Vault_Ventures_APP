@@ -181,6 +181,7 @@ All profiles also return 400, 401, 423, 429 and safe 5xx where applicable. Prote
 | ID | Method and proposed route | Client | Auth actor and scope | Purpose | Profile | Rel/status | Requirements | DB entities |
 |---|---|---|---|---|---|---|---|---|
 | API-E-001 | POST `/auth/register` | Mobile | Public participant only | Register participant and consent | C | R1 S | BE-AUTH-001..004, BE-USR-001 | E001,E007,E008 |
+| Step 01.1 local demo | GET `/auth/signup-resources` | Mobile | Public local demo | Read the allowlisted industry, stage, skill and proficiency catalogs and the approved demo legal documents | L | Local demo | E007,E009 |
 | API-E-002 | POST `/auth/login` | Mobile | Public credentials | Participant login | W | R1 S; session model PENDING | BE-AUTH-005..008 | E001 core; E005 only with MC1/session option |
 | API-E-003 | POST `/auth/logout` | Mobile | Participant session | Revoke current session | W | R1 S; PENDING model | BE-AUTH-009 | E001 core revocation alternative; E005 only with MC1/session option |
 | API-E-004 | POST `/auth/password-reset-requests` | Mobile | Public email | Request neutral reset flow | C | R1 S | BE-AUTH-010/011 | E004 |

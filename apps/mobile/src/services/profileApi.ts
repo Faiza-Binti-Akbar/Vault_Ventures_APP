@@ -1,6 +1,14 @@
 export type Experience = { roleTitle: string; organisation?: string | null; durationMonths?: number | null; industryCode?: string | null };
 export type ProfileFields = {
   displayName: string | null;
+  phone?: string | null;
+  location?: string | null;
+  occupation?: string;
+  signupIndustry?: string;
+  relevantExperience?: string;
+  professionalTitle?: string;
+  experienceLevel?: string;
+  primarySkills?: string[];
   bio: string | null;
   experiences?: Experience[];
   investorType?: 'large' | 'small_micro' | null;

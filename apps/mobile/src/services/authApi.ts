@@ -1,12 +1,21 @@
-import { demoRegistrationConsents } from '../config/demoConsents';
-
 type ParticipantRole = 'founder' | 'investor' | 'professional';
 
 type RegistrationInput = {
   email: string;
   password: string;
   role: ParticipantRole;
+  details: Record<string, string | number | string[]>;
+  consents: { documentCode: string; version: string }[];
 };
+
+export type SignupResources = {
+  catalogs: Record<string, { code: string; label: string }[]>;
+  documents: { documentCode: string; version: string; title: string; body: string }[];
+};
+
+export async function getSignupResources(): Promise<SignupResources> {
+  return readEnvelope(await fetch(`${apiBaseUrl()}/api/v1/auth/signup-resources`));
+}
 
 export type RegisteredAccount = {
   accountId: string;
@@ -139,7 +148,8 @@ export async function registerParticipant(input: RegistrationInput): Promise<Reg
         email: input.email.trim().toLowerCase(),
         password: input.password,
         roles: [input.role],
-        consents: demoRegistrationConsents,
+        details: input.details,
+        consents: input.consents,
       }),
     });
   } catch (error) {
@@ -163,6 +173,8 @@ export async function registerParticipant(input: RegistrationInput): Promise<Reg
     throw new RegistrationApiError(
       apiError?.message ?? 'Registration could not be completed. Please try again.',
       fieldErrors,
+      response.status,
+      apiError?.code,
     );
   }
 

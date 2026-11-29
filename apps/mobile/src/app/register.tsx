@@ -1,264 +1,220 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-
 import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Notice } from '../components/Notice';
-import { demoConsentVersionLabel } from '../config/demoConsents';
-import {
-  registerParticipant,
-  RegistrationApiError,
-  type RegisteredAccount,
-} from '../services/authApi';
+import { getSignupResources, registerParticipant, RegistrationApiError, type SignupResources } from '../services/authApi';
 import { colors, radius } from '../theme';
-import { type FieldErrors, validateRegistration } from '../utils/validation';
+import { validateEmail } from '../utils/validation';
 
-type Role = 'Founder' | 'Investor' | 'Skilled Professional';
-type Status = 'idle' | 'loading' | 'success';
-
-const apiRoleByLabel: Record<Role, 'founder' | 'investor' | 'professional'> = {
-  Founder: 'founder',
-  Investor: 'investor',
-  'Skilled Professional': 'professional',
+const roles = [
+  { code: 'founder', name: 'Founder', description: 'Build a venture and connect with potential partners.' },
+  { code: 'investor', name: 'Investor', description: 'Discover ventures aligned with your investment interests.' },
+  { code: 'professional', name: 'Skilled Professional', description: 'Bring your expertise to growing ventures.' },
+] as const;
+const headings = ['Choose your starting role', 'Set up your account', 'Tell us about your work', 'Review and create account'];
+const labels: Record<string, string> = {
+  name: 'Full name', email: 'Email address', phone: 'Phone number', location: 'Location', password: 'Password',
+  confirmation: 'Confirm password', occupation: 'Current occupation', industry: 'Industry', experience: 'Relevant experience',
+  investorType: 'Investor category', minAmount: 'Minimum budget (BDT)', maxAmount: 'Maximum budget (BDT)',
+  industries: 'Preferred industries', stage: 'Preferred business stage', title: 'Professional title',
+  skills: 'Primary skills', level: 'Experience level', hours: 'Availability (hours per week)', availableFrom: 'Available from (YYYY-MM-DD)',
 };
-
-const roles: readonly { role: Role; short: string; description: string }[] = [
-  { role: 'Founder', short: 'F', description: 'Build your venture profile and connect with aligned people.' },
-  { role: 'Investor', short: 'I', description: 'Discover ventures that match your interests and perspective.' },
-  { role: 'Skilled Professional', short: 'P', description: 'Bring your experience to promising teams and opportunities.' },
-];
+const personal = ['name', 'email', 'phone', 'location', 'password', 'confirmation'];
+const roleFields = {
+  founder: ['occupation', 'industry', 'experience'],
+  investor: ['investorType', 'minAmount', 'maxAmount', 'industries', 'stage'],
+  professional: ['title', 'skills', 'level', 'hours', 'availableFrom'],
+};
+const listByField: Record<string, string> = { industry: 'industry', industries: 'industry', stage: 'business_stage', skills: 'skill', level: 'skill_proficiency' };
+type Role = typeof roles[number]['code'];
 
 export default function RegisterScreen() {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState(0);
   const [role, setRole] = useState<Role>();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [status, setStatus] = useState<Status>('idle');
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [multiple, setMultiple] = useState<Record<string, string[]>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [resources, setResources] = useState<SignupResources>();
+  const [resourceFailed, setResourceFailed] = useState(false);
+  const [resourceAttempt, setResourceAttempt] = useState(0);
+  const [accepted, setAccepted] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [requestError, setRequestError] = useState('');
-  const [registeredAccount, setRegisteredAccount] = useState<RegisteredAccount>();
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(false);
+  const submitting = useRef(false);
 
-  async function submit() {
-    const nextErrors = validateRegistration(email, password, confirmPassword, acceptedTerms);
-    setErrors(nextErrors);
-    setRequestError('');
-    if (Object.keys(nextErrors).length > 0 || !role) return;
+  useEffect(() => {
+    let active = true;
+    void getSignupResources().then((value) => {
+      if (active) { setResources(value); setAccepted({}); }
+    }).catch(() => { if (active) setResourceFailed(true); });
+    return () => { active = false; };
+  }, [resourceAttempt]);
 
-    setStatus('loading');
-    try {
-      const account = await registerParticipant({
-        email,
-        password,
-        role: apiRoleByLabel[role],
-      });
-      setRegisteredAccount(account);
-      setPassword('');
-      setConfirmPassword('');
-      setStatus('success');
-    } catch (error) {
-      const registrationError = error instanceof RegistrationApiError
-        ? error
-        : new RegistrationApiError('Registration could not be completed.');
-      setErrors((current) => ({ ...current, ...registrationError.fieldErrors }));
-      setRequestError(registrationError.message);
-      setStatus('idle');
+  const value = (key: string) => fields[key]?.trim() ?? '';
+  function update(key: string, text: string) {
+    setFields((current) => ({ ...current, [key]: text }));
+    setErrors((current) => ({ ...current, [key]: '' }));
+  }
+  function validate(index: number) {
+    const result: Record<string, string> = {};
+    const keys = index === 1 ? personal : index === 2 && role ? roleFields[role] : [];
+    for (const key of keys) {
+      if ((key === 'skills' || key === 'industries') ? !multiple[key]?.length : !value(key)) result[key] = 'Required.';
     }
+    if (index === 1) {
+      const email = validateEmail(value('email'));
+      if (email) result.email = email;
+      if (!/^\+[1-9]\d{7,14}$/.test(value('phone'))) result.phone = 'Use international format, for example +880 followed by the local number.';
+      const password = fields.password ?? '';
+      if (password.length < 12 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+        result.password = 'Use at least 12 characters with uppercase, lowercase and a number.';
+      }
+      if (password !== fields.confirmation) result.confirmation = 'Passwords do not match.';
+    }
+    if (index === 2 && role === 'investor') {
+      const amount = /^\d{1,13}(\.\d{1,2})?$/;
+      if (!amount.test(value('minAmount'))) result.minAmount = 'Enter a valid BDT amount.';
+      if (!amount.test(value('maxAmount')) || Number(value('maxAmount')) < Number(value('minAmount'))) result.maxAmount = 'Enter a valid amount at least as large as the minimum.';
+    }
+    if (index === 2 && role === 'professional') {
+      if (!/^\d{1,3}$/.test(value('hours')) || Number(value('hours')) > 168) result.hours = 'Enter 0 to 168 whole hours.';
+      const date = new Date(value('availableFrom') + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value('availableFrom')) || Number.isNaN(date.getTime()) ||
+          date.toISOString().slice(0, 10) !== value('availableFrom') || value('availableFrom') < '1000-01-01') result.availableFrom = 'Enter a valid date.';
+    }
+    return result;
   }
 
-  return (
-    <AuthShell
-      compact
-      eyebrow={`Create participant account · Step ${step} of 2`}
-      title={step === 1 ? 'Choose your starting role.' : 'Set up your account.'}
-      subtitle={
-        step === 1
-          ? 'Select the participant role that best describes how you want to begin.'
-          : `${role ?? 'Participant'} selected. Role-specific profile details will be completed later.`
-      }
-    >
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, step === 2 && styles.progressComplete]} />
-      </View>
+  function go(index: number) { setStep(index); setErrors({}); setRequestError(''); }
 
-      {step === 1 ? (
-        <View style={styles.roleList}>
-          {roles.map((item) => {
-            const selected = role === item.role;
-            return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                key={item.role}
-                onPress={() => setRole(item.role)}
-                style={({ pressed }) => [
-                  styles.roleCard,
-                  selected && styles.roleCardSelected,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={[styles.roleBadge, selected && styles.roleBadgeSelected]}>
-                  <Text style={[styles.roleBadgeText, selected && styles.roleBadgeTextSelected]}>{item.short}</Text>
-                </View>
-                <View style={styles.roleCopy}>
-                  <Text style={styles.roleTitle}>{item.role}</Text>
-                  <Text style={styles.roleDescription}>{item.description}</Text>
-                </View>
-                <View style={[styles.radio, selected && styles.radioSelected]}>
-                  {selected ? <View style={styles.radioDot} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
+  async function submit() {
+    if (submitting.current || !role || !resources || created) return;
+    for (const index of [1, 2]) {
+      const invalid = validate(index);
+      if (Object.keys(invalid).length) { go(index); setErrors(invalid); return; }
+    }
+    if (resources.documents.length !== 2 || resources.documents.some((document) => !accepted[document.documentCode])) {
+      setRequestError('Read and accept both documents to create an account.'); return;
+    }
+    const details = Object.fromEntries(['name', 'phone', 'location', ...roleFields[role]].map((key) => [
+      key, key === 'hours' ? Number(value(key)) : multiple[key] ?? value(key),
+    ]));
+    submitting.current = true;
+    setBusy(true);
+    setRequestError('');
+    try {
+      await registerParticipant({ role, email: value('email'), password: fields.password, details,
+        consents: resources.documents.map(({ documentCode, version }) => ({ documentCode, version })) });
+      setFields({}); setMultiple({}); setCreated(true);
+    } catch (error) {
+      if (error instanceof RegistrationApiError) {
+        const keys = Object.keys(error.fieldErrors);
+        const target = keys.some((key) => personal.includes(key)) ? 1 : keys.some((key) => roleFields[role].includes(key)) ? 2 : 3;
+        setStep(target); setErrors(error.fieldErrors);
+        setRequestError(error.status === 409 ? 'Registration could not be completed. If you already have an account, sign in.' : error.message);
+      } else setRequestError('Registration could not be completed. Please try again.');
+    } finally { submitting.current = false; setBusy(false); }
+  }
 
-          <Notice
-            tone="demo"
-            title="Role scope"
-            message="This demo selects one starting role only. Adding or removing roles remains pending DEC-005 / BE-DEC-12."
-          />
-          <Button disabled={!role} label="Continue" onPress={() => setStep(2)} />
-        </View>
-      ) : (
-        <View style={styles.form}>
-          <Notice
-            tone="demo"
-            title="University demo registration"
-            message="A local demonstration account will be stored after submission. No login session or real financial access will be created."
-          />
-          <FormField
-            autoComplete="email"
-            error={errors.email}
-            keyboardType="email-address"
-            label="Email address"
-            onChangeText={(value) => {
-              setEmail(value);
-              if (errors.email) setErrors((current) => ({ ...current, email: '' }));
-              setRequestError('');
-              if (status === 'success') setStatus('idle');
-            }}
-            placeholder="you@example.com"
-            value={email}
-          />
-          <FormField
-            autoComplete="new-password"
-            error={errors.password}
-            label="Password"
-            onChangeText={(value) => {
-              setPassword(value);
-              if (errors.password) setErrors((current) => ({ ...current, password: '' }));
-              setRequestError('');
-              if (status === 'success') setStatus('idle');
-            }}
-            password
-            placeholder="Create a password"
-            value={password}
-          />
-          <FormField
-            autoComplete="new-password"
-            error={errors.confirmPassword}
-            label="Confirm password"
-            onChangeText={(value) => {
-              setConfirmPassword(value);
-              if (errors.confirmPassword) setErrors((current) => ({ ...current, confirmPassword: '' }));
-              setRequestError('');
-              if (status === 'success') setStatus('idle');
-            }}
-            onSubmitEditing={submit}
-            password
-            placeholder="Repeat your password"
-            returnKeyType="done"
-            value={confirmPassword}
-          />
+  function choices(key: string) {
+    return key === 'investorType' ? [{ code: 'large', label: 'Large' }, { code: 'small_micro', label: 'Small / Micro' }]
+      : resources?.catalogs[listByField[key]] ?? [];
+  }
 
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: acceptedTerms }}
+  function field(key: string) {
+    if (listByField[key] || key === 'investorType') {
+      const multi = key === 'skills' || key === 'industries';
+      return <View key={key} style={styles.group}><Text style={styles.label}>{labels[key]}</Text>
+        <View style={styles.choices}>{choices(key).map(({ code, label }) => {
+          const selected = multi ? multiple[key]?.includes(code) : value(key) === code;
+          return <Pressable key={code} accessibilityRole={multi ? 'checkbox' : 'radio'} accessibilityState={{ checked: Boolean(selected) }}
             onPress={() => {
-              setAcceptedTerms((current) => !current);
-              if (errors.terms) setErrors((current) => ({ ...current, terms: '' }));
-              setRequestError('');
-            }}
-            style={styles.termsRow}
-          >
-            <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
-              {acceptedTerms ? <Text style={styles.checkmark}>✓</Text> : null}
-            </View>
-            <Text style={styles.termsText}>
-              I accept the required Terms of Service and simulation disclaimer.
-              <Text style={styles.pendingText}> University-demo version {demoConsentVersionLabel}.</Text>
-            </Text>
-          </Pressable>
-          {errors.terms ? (
-            <Text accessibilityLiveRegion="polite" style={styles.error}>{errors.terms}</Text>
-          ) : null}
+              if (!multi) update(key, code);
+              else {
+                setMultiple((current) => ({ ...current, [key]: selected ? current[key].filter((item) => item !== code) : [...(current[key] ?? []), code] }));
+                setErrors((current) => ({ ...current, [key]: '' }));
+              }
+            }} style={[styles.choice, selected && styles.selected]}><Text style={styles.label}>{selected ? '✓ ' : ''}{label}</Text></Pressable>;
+        })}</View>
+        {errors[key] ? <Text accessibilityLiveRegion="polite" style={styles.error}>{errors[key]}</Text> : null}
+      </View>;
+    }
+    return <FormField key={key} label={labels[key]} value={fields[key] ?? ''} error={errors[key]} onChangeText={(text) => update(key, text)}
+      password={key === 'password' || key === 'confirmation'} autoComplete={key === 'email' ? 'email' : key === 'password' || key === 'confirmation' ? 'new-password' : undefined}
+      multiline={key === 'experience'} maxLength={{ name: 120, occupation: 120, location: 160, title: 120, experience: 2000, phone: 24 }[key]}
+      keyboardType={key === 'email' ? 'email-address' : key === 'phone' ? 'phone-pad' : key.includes('Amount') ? 'decimal-pad' : key === 'hours' ? 'number-pad' : 'default'} />;
+  }
 
-          {requestError ? (
-            <Notice tone="error" title="Registration failed" message={requestError} />
-          ) : null}
+  if (created) return <AuthShell compact title="Your account is ready" subtitle="Your account is at Tier 0. Email and phone remain unverified.">
+    <Button label="Continue to sign in" onPress={() => router.replace('/login')} />
+  </AuthShell>;
 
-          {status === 'success' ? (
-            <Notice
-              tone="success"
-              title="Account created"
-              message={`Participant account ${registeredAccount?.accountId ?? ''} was saved at Tier 0. Email remains unverified and no login session was created.`}
-            />
-          ) : null}
-
-          <Button disabled={status === 'success'} label="Create demo account" loading={status === 'loading'} onPress={submit} />
-          <Button label="Back to role selection" onPress={() => { setStep(1); setStatus('idle'); }} variant="secondary" />
-        </View>
-      )}
-
-      <View style={styles.switchRow}>
-        <Text style={styles.switchText}>Already registered?</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.replace('/login')}>
-          <Text style={styles.link}>Sign in</Text>
-        </Pressable>
+  const currentRole = roles.find((item) => item.code === role);
+  return <AuthShell compact eyebrow={`Participant registration · Step ${step + 1} of 4`} title={headings[step]}
+    subtitle={step === 0 ? 'Choose how you want to begin.' : currentRole?.name ?? 'Local university demonstration'}>
+    <View style={styles.group}>
+      <View style={styles.progress} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 4, now: step + 1 }}>
+        {headings.map((heading, index) => <View key={heading} style={[styles.segment, index <= step && styles.filled]} />)}
       </View>
-      <Button label="Back to welcome" onPress={() => router.replace('/')} variant="ghost" />
-    </AuthShell>
-  );
+      {step === 0 ? roles.map((item) => <Pressable key={item.code} accessibilityRole="radio"
+        accessibilityState={{ checked: role === item.code }} onPress={() => setRole(item.code)}
+        style={[styles.card, role === item.code && styles.selected]}>
+        <Text style={styles.role}>{role === item.code ? '✓ ' : ''}{item.name}</Text><Text style={styles.body}>{item.description}</Text>
+      </Pressable>) : null}
+      {step === 1 ? <><Text style={styles.body}>Use demo contact details. Passwords need at least 12 characters, uppercase, lowercase and a number.</Text>{personal.map(field)}</> : null}
+      {step === 2 && role && resources ? roleFields[role].map(field) : null}
+      {step >= 2 && !resources ? resourceFailed ? <>
+        <Notice tone="error" title="Registration information unavailable" message="Check your connection and try loading the signup information again." />
+        <Button label="Try again" onPress={() => { setResourceFailed(false); setResourceAttempt((attempt) => attempt + 1); }} />
+      </> : <Text accessibilityLiveRegion="polite" style={styles.body}>Loading registration information…</Text> : null}
+      {step === 3 && role ? <>
+        <View style={styles.card}>
+          <Text style={styles.role}>Account information</Text>
+          {personal.slice(0, 4).map((key) => <Text key={key} style={styles.body}>{labels[key]}: {value(key)}</Text>)}
+          <Button label="Edit account information" variant="ghost" disabled={busy} onPress={() => go(1)} />
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.role}>{currentRole?.name}</Text>
+          {roleFields[role].map((key) => <Text key={key} style={styles.body}>{labels[key]}: {(multiple[key] ?? [value(key)]).map((code) => choices(key).find((item) => item.code === code)?.label ?? code).join(', ')}</Text>)}
+          <Button label="Edit role information" variant="ghost" disabled={busy} onPress={() => go(2)} />
+          <Button label="Change starting role" variant="ghost" disabled={busy} onPress={() => go(0)} />
+        </View>
+        {resources?.documents.map((document) => <View style={styles.card} key={document.documentCode}>
+          <Button label={`${expanded[document.documentCode] ? 'Hide' : 'Read'} ${document.title}`} variant="ghost" onPress={() => setExpanded((current) => ({ ...current, [document.documentCode]: !current[document.documentCode] }))} />
+          {expanded[document.documentCode] ? <Text style={styles.body}>{document.body}</Text> : null}
+          <Pressable style={styles.choice} accessibilityRole="checkbox" disabled={busy} accessibilityState={{ checked: Boolean(accepted[document.documentCode]), disabled: busy }}
+            onPress={() => setAccepted((current) => ({ ...current, [document.documentCode]: !current[document.documentCode] }))}>
+            <Text style={styles.label}>{accepted[document.documentCode] ? '☑' : '☐'} I accept {document.title} ({document.version})</Text>
+          </Pressable>
+        </View>)}
+      </> : null}
+      {requestError ? <Notice tone="error" title="Check your registration" message={requestError} /> : null}
+      {step === 3 ? <Button label="Create account" disabled={!resources || busy} loading={busy} onPress={() => void submit()} /> :
+        <Button label="Continue" disabled={!role || (step === 2 && !resources)} onPress={() => {
+          const invalid = validate(step);
+          if (Object.keys(invalid).length) setErrors(invalid); else go(step + 1);
+        }} />}
+      {step > 0 ? <Button label="Back" disabled={busy} variant="secondary" onPress={() => go(step - 1)} /> : null}
+      <Button label="Already registered? Sign in" disabled={busy} variant="ghost" onPress={() => router.replace('/login')} />
+      {step === 0 ? <Button label="Back to welcome" variant="ghost" onPress={() => router.replace('/')} /> : null}
+    </View>
+  </AuthShell>;
 }
 
 const styles = StyleSheet.create({
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 24, overflow: 'hidden' },
-  progressFill: { width: '50%', height: '100%', backgroundColor: colors.gold },
-  progressComplete: { width: '100%' },
-  roleList: { gap: 14 },
-  roleCard: {
-    padding: 16,
-    borderRadius: radius.medium,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.paper,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-  },
-  roleCardSelected: { borderColor: colors.evergreen, backgroundColor: colors.mint },
-  roleBadge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream },
-  roleBadgeSelected: { backgroundColor: colors.evergreen },
-  roleBadgeText: { color: colors.evergreen, fontSize: 17, fontWeight: '900' },
-  roleBadgeTextSelected: { color: colors.white },
-  roleCopy: { flex: 1, gap: 3 },
-  roleTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  roleDescription: { color: colors.inkMuted, fontSize: 13, lineHeight: 18 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  radioSelected: { borderColor: colors.evergreen },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.evergreen },
-  form: { gap: 17 },
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
-  checkbox: { width: 23, height: 23, borderRadius: 7, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  checkboxChecked: { backgroundColor: colors.evergreen, borderColor: colors.evergreen },
-  checkmark: { color: colors.white, fontSize: 14, fontWeight: '900' },
-  termsText: { flex: 1, color: colors.ink, fontSize: 13, lineHeight: 20 },
-  pendingText: { color: colors.inkMuted },
-  error: { color: colors.danger, fontSize: 13, lineHeight: 18, marginTop: -10 },
-  switchRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 26 },
-  switchText: { color: colors.inkMuted, fontSize: 14 },
-  link: { color: colors.evergreen, fontSize: 14, fontWeight: '800' },
-  pressed: { opacity: 0.82 },
+  group: { gap: 16 }, progress: { flexDirection: 'row', gap: 6 },
+  segment: { flex: 1, height: 4, borderRadius: 4, backgroundColor: colors.border }, filled: { backgroundColor: colors.gold },
+  card: { padding: 16, gap: 9, backgroundColor: colors.paper, borderColor: colors.border, borderWidth: 1.5, borderRadius: radius.large },
+  selected: { backgroundColor: colors.mint, borderColor: colors.evergreen },
+  role: { fontSize: 18, fontWeight: '800', color: colors.evergreenDark },
+  label: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  body: { fontSize: 14, lineHeight: 21, color: colors.inkMuted },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { minHeight: 48, justifyContent: 'center', padding: 10, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.medium },
+  error: { color: colors.danger },
 });

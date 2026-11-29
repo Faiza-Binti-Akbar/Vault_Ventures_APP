@@ -2399,6 +2399,19 @@ All cards in this section have **Status: PENDING**. Their recommendations are pr
 
 ## 19. Approval log
 
+**Phase 01 Step 01.1 acceptance (2026-11-29, Asia/Dhaka).** The owner reported completing physical testing and accepted Sign Up & Role Selection. Phase 01 Step 01.2 Sign In was assigned separately.
+
+**Phase 01 Step 01.1 local MVP implementation approval (2026-11-29, Asia/Dhaka).** The owner approved additive Participant schema fields under existing migration governance, reuse of canonical profile fields, and restricted read-only public signup catalogs. The local demo uses the readable existing DEMO_TERMS and DEMO_SIMULATION versions with separate unchecked acceptances. New signup passwords require at least 12 characters, uppercase, lowercase and a number on client and server. Existing credentials remain valid. Signup creates a Tier 0 unverified account and requires explicit Sign In. Email and phone verification remain in their subsequent steps, subject to their applicable decisions. Final legal text and broader production decisions remain open.
+
+**Phase 01 Step 01.1 — owner-approved registration structure (2026-11-29, Asia/Dhaka).** The participant Sign Up wizard uses the four steps below. This scoped direction supersedes the earlier option of deferring these minimum fields until after first sign-in.
+
+1. Select exactly one starting role from Founder, Investor and Skilled Professional.
+2. Require full name, email address, phone number, location, password and password confirmation.
+3. Require the selected role's minimum information. Founder: current occupation, industry and relevant experience. Investor: investor category, BDT investment budget range, preferred industries and preferred business stage. Skilled Professional: professional title, primary skills, experience level and availability.
+4. Review entered information, allow corrections, collect separate Terms of Service and simulation disclaimer acceptances, and create the account.
+
+Persist the account, starting membership, personal information, initial role profile and both consent records atomically. Make the captured information available in the user's profile. Keep mandatory Sign In after registration and apply verification according to the approved verification contract when available. The structure does not resolve G-04/DEC-052, DEC-016/OD-04, BE-DEC-04 or BC-15, and does not approve additional data collection or a breaking shared API or schema change.
+
 **Step 3.7 owner-directed demo role behavior (2026-11-28):** For the local demo, use DEC-005 option B behavior (switch and add roles) and G-06 / DEC-047 option A behavior (persist the selected membership on the account). Only Founder, Investor and Skilled Professional are eligible. Existing single-role accounts need no initial selection. Role removal remains out of scope. Enable with `PROFILE_ROLES_DEMO_ENABLED=true` after schema review and execution authorization. These local demo instructions do not close the broader decision cards. Other-participant profile visibility stays owner-only until an allowed-field and access-condition contract is defined.
 
 **Step 3.7 local demo direction (2026-11-28):** The owner delegated a provisional, server-calculated profile checklist (BE-USR-008 / PRO-006). Enable only with `PROFILE_COMPLETION_DEMO_ENABLED=true`. Score is the rounded share of completed checklist items. Common items are display name and biography. Founder adds structured experience. Investor adds investor type, available amount and valid range, industries, stage and risk. Professional adds structured experience, skill with proficiency, availability with a date and compensation expectations applicable to the selected compensation type. Photo, verification, readiness and optional fields do not count. The formal completion formula, DEC-005 and G-06 retain their existing statuses.

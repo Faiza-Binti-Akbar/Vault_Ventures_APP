@@ -49,6 +49,7 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261128120300_participant_active_role',
       '20261128120400_participant_profile_m04_corrections',
       '20261129120000_founder_experience_industry',
+      '20261129130000_participant_signup_profile',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
