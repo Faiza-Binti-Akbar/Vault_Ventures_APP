@@ -38,6 +38,7 @@ router.get('/signup-resources', getSignupResources);
 router.post('/register', validateRegistrationRequest, validateSignup, registerParticipant);
 router.post('/login', createLoginRateLimit(), validateLoginRequest, loginParticipant);
 router.post('/password-reset-requests', validatePasswordResetRequest, passwordRecovery.request);
+router.post('/password-resets', passwordRecovery.complete);
 router.post('/email-verification-requests', participantAuth, emailOtp.request);
 router.post('/email-verifications', participantAuth, emailOtp.confirm);
 // Provisional non-production extension: the draft API Contract does not define refresh.

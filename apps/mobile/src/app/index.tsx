@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
+import { useAuth } from '../auth/AuthContext';
 import { colors, radius } from '../theme';
 
 const highlights = [
@@ -13,6 +14,7 @@ const highlights = [
 ] as const;
 
 export default function WelcomeScreen() {
+  const { logoutNotice } = useAuth();
   return (
     <AuthShell
       eyebrow="A clearer path to progress"
@@ -24,6 +26,7 @@ export default function WelcomeScreen() {
         </Text>
       }
     >
+      {logoutNotice ? <Notice tone="error" title="Sign-out status" message={logoutNotice} /> : null}
       <View style={styles.heroCard}>
         <View style={styles.orbitOuter}>
           <View style={styles.orbitInner}>

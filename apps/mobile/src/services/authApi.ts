@@ -38,6 +38,10 @@ export function requestPasswordRecovery(email: string): Promise<{ expiresIn: num
   return authPost('/api/v1/auth/password-reset-requests', { email: email.trim().toLowerCase() });
 }
 
+export function resetParticipantPassword(email: string, code: string, newPassword: string): Promise<{ changedAt: string }> {
+  return authPost('/api/v1/auth/password-resets', { email: email.trim().toLowerCase(), code, newPassword });
+}
+
 export type RegisteredAccount = {
   accountId: string;
   emailVerified: false;

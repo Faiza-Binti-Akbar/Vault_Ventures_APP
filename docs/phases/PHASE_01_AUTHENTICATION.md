@@ -38,6 +38,50 @@ Live delivery remains disabled. Automated integration injects an isolated in-mem
 
 Focused legacy audit: the active repository contains no legacy Laravel password-recovery routes or implementation to inspect. G-01 identifies the old platform as read-only reference, but no legacy source files were supplied in this workspace; therefore no legacy delivery, token, or expiry behavior is asserted. The current API catalogue provides API-E-004 for neutral requests and API-E-005 for completion; Step 01.4 implements only API-E-004.
 
+## Step 01.5 — Reset Password
+
+The app collects the recovery code and new password in two views. The server validates the code when submitting the password change. Password update, code consumption and revocation of all Participant sessions run in one transaction. Sign in again with the new password.
+
+Live SMTP remains disabled. Before activation, complete the Step 01.4 SMTP and key checklist. On a physical device, verify inbox delivery, code entry, password visibility and confirmation, accessibility, retry after connectivity loss, invalid or expired codes, fresh Sign In, and that an existing session on another device can no longer access the account.
+
+## Step 01.6 — Session management and logout
+
+The focused legacy audit uses the recorded static Laravel/Sanctum findings in Step 01.2 and the Mobile Master Specification's AUD-D02. The legacy cookie logout invalidated the session, and its web restore collapsed transient failures into an unauthenticated state. No legacy runtime behavior was verified for this step. The Participant app retains Phase 00 native SecureStore and web page-memory storage, server-validated restoration, and separate retry and signed-out states.
+
+Participant logout revokes the current device's refresh family, including a successor issued by rotation. Logout, refresh rotation, Sign In and password reset coordinate through the Participant account row. Other device families are isolated. A failed SecureStore deletion keeps protected routes closed and offers a retry. If a network failure prevents confirmation of server revocation, the app explains that local sign-out completed without server confirmation. The app has no deferred server-revocation queue.
+
+The production session model, final lifetimes and multi-device policy, idle lock, sensitive-action re-authentication and manual sign-out-everywhere remain pending under G-03 / DEC-003 and G-05 / DEC-053. The scoped Step 01.5 reset rule still revokes all existing Participant sessions. Live email remains disabled.
+
+Physical acceptance is pending on Android and iOS. With the configured local API (`npm.cmd start` from `services/api`) and Expo (`npm.cmd start` from `apps/mobile`), use synthetic accounts to check cold-launch restoration, expired-access rotation, offline restore and retry, online and offline sign-out, Back and direct-entry protection, suspension, and isolation between two devices. For reset-driven cross-device revocation, complete the separate SMTP and live-device acceptance checklist from Steps 01.4–01.5 when approved. Confirm accessible loading, failure and retry feedback.
+
+## Step 01.7 — Integrated authentication verification
+
+**Phase transition (2026-12-01, Asia/Dhaka).** The owner authorized Phase 02 Step 02.1. Phase 01 automated verification is recorded below. Live SMTP activation, phase-wide physical-device acceptance and pending production policies retain their existing status.
+
+**Results.** API `npm.cmd test` passed 75 tests. The opt-in test was skipped in that run and passed separately against local MySQL with `RUN_LOCAL_SIGNUP_INTEGRATION=true` and `node --test test/signup.integration.test.js`, including the two-family reset assertion. Mobile `npm.cmd test` passed 9 tests. Backend syntax, Expo lint and TypeScript typecheck passed. `npm.cmd exec expo export -- --platform all --output-dir .expo/step-01-7-export` completed for Android, iOS and web.
+
+**Automated coverage.** Real MySQL fixtures exercise Participant registration for Founder, Investor and Skilled Professional, explicit Sign In, consent and profile readback, invalid inputs, duplicates and rollback. The suite exercises Sign In throttling, Email Verification and recovery through isolated in-memory delivery, recovery cooldown and quotas, code expiry and reuse rejection, concurrent reset, old-password rejection and fresh Sign In. Reset revocation is checked against two existing session families on the same account. Refresh replay, device-scoped logout, account isolation and suspension are also covered. Mobile automated checks cover the API client, restore and refresh retry, and route guards. The four-step wizard's physical navigation and accessibility are covered by the checklist below. Step 01.1 has separately recorded owner acceptance.
+
+**Current limitations and pending policy.** The local Sign In limiter is in-process and relies on the direct peer IP. Native sessions use SecureStore. Web preview keeps sessions in page memory and a full reload signs out. Offline logout can clear local credentials while server revocation remains unconfirmed. There is no deferred revocation queue. G-03 / DEC-003 and broader G-05 / DEC-053 remain pending for the production session model, lifetimes, multi-device policy, idle lock, sensitive-action re-authentication and manual sign-out-everywhere. The scoped password-reset revocation rule is approved. Final consent text (BC-15), phone verification (DEC-016 / OD-04) and Admin authentication decisions remain outside this acceptance.
+
+### Consolidated physical-device acceptance checklist
+
+Run `npm.cmd start` in `services/api` and `npm.cmd start` in `apps/mobile` with the approved local configuration. Use a device-reachable API URL and synthetic accounts. Record device/OS, build, date, result and evidence without passwords, OTPs or tokens. Exercise Android and iOS and use two devices for session isolation.
+
+- [ ] **Sign Up.** Complete role selection, personal/account fields, role fields, and review/consents for each of the three roles. Check Back and Edit preserve fields, password is absent from review, both consents start unchecked, and missing/weak/mismatched inputs are blocked.
+- [ ] **Signup recovery and profile.** Check duplicate email, offline or unavailable API and retry. Confirm successful registration requires explicit Sign In, starts at unverified Tier 0, and shows the submitted role-specific data and personal fields in the correct profile.
+- [ ] **Sign In.** Check keyboard submission, password visibility, busy state, neutral credential errors, server throttling and retry after cooldown. Check suspended users cannot sign in. Use synthetic fixtures for throttle tests.
+- [ ] **Restore and protected navigation.** Cold-launch with a stored session, repeat with expired access, and simulate unavailable API or connectivity loss. Confirm retry restores access after reconnect. Check launch without a session, revoked or suspended sessions, protected direct entry, and Back after logout.
+- [ ] **Logout and isolation.** Sign in on two devices, sign out on one and confirm the other still works. Test offline logout feedback, relaunch after logout, and switching to a different account without stale profile data.
+- [ ] **Accessibility.** Check screen reader labels and focus, enlarged text, small-screen keyboard behavior, loading, validation, errors and retry across all authentication screens.
+- [ ] **Email flows while disabled.** Check Email Verification and Forgot Password show an actionable unavailable state, leave verification unchanged, and do not block existing permitted workflows. Check recovery email validation and return navigation.
+- [ ] **Email Verification after SMTP activation.** Confirm delivery and resend in a test inbox, replacement of the previous code, expiry, wrong-code and rate-limit handling, successful verification across relaunch, and continued Tier 0 access.
+- [ ] **Forgot/Reset Password after SMTP activation.** Check neutral request feedback, resend and cooldown, invalid/expired/used code handling, new-password visibility and confirmation, and offline retry. Confirm the old password fails, the new password works, both existing devices lose access, and the profile and unrelated accounts are preserved.
+
+### Deferred SMTP activation and acceptance
+
+Live email remains disabled. Steps 01.3 and 01.4 record adapter approval, TLS and sender configuration, separate persistent secret keys, ledger checks and explicit enablement. After activation is approved, verify real inbox and spam delivery, sender authentication and delivery failure handling before running the live-device checklist items. Automated isolated-transport results establish infrastructure behavior. Phase-wide physical acceptance and owner sign-off remain open.
+
 ## 1. Agent Role
 
 Act as senior product/mobile, backend, database, UX and QA engineer. Alvi leads Participant delivery; coordinate Faiza-owned surfaces wherever this phase consumes them.

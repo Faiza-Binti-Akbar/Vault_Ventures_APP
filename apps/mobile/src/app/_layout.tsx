@@ -8,7 +8,15 @@ import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
 
 function SessionStack() {
-  const { account, restoring, recoveryRequired, retrySession } = useAuth();
+  const { account, restoring, recoveryRequired, retrySession, logoutStorageError, signOut } = useAuth();
+
+  if (logoutStorageError && !restoring) {
+    return (
+      <AuthShell compact title="Sign-out needs attention" subtitle="The saved session could not be removed. Try again to finish signing out.">
+        <Button label="Retry sign-out" onPress={() => void signOut()} />
+      </AuthShell>
+    );
+  }
 
   if (restoring || recoveryRequired) {
     return (

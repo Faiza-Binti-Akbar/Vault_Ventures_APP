@@ -52,7 +52,7 @@ async function loginParticipant(req, res, next) {
 
 async function logoutParticipant(req, res, next) {
   try {
-    await sessions().repository.revokeSession(req.auth.sessionId);
+    await sessions().repository.revokeSessionFamily(req.auth.sessionId, req.auth.participant.account_db_id);
     res.status(204).end();
   } catch (error) {
     next(error);

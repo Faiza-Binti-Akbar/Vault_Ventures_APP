@@ -92,7 +92,7 @@ test('password recovery validates public requests and keeps delivery disabled wi
     email: valid.email,
     password: 'Must not be accepted',
   }), 'password');
-  assert.equal((await post('/api/v1/auth/password-resets', { code: '123456', password: 'NotImplemented9' })).response.status, 404);
+  assert.equal((await post('/api/v1/auth/password-resets', { code: '123456', password: 'NotImplemented9' })).response.status, 400);
 });
 
 test('valid registration reaches the not-implemented boundary', async () => {

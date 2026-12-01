@@ -15,6 +15,8 @@ type AuthContextValue = {
   account?: ParticipantAccount;
   restoring: boolean;
   recoveryRequired: boolean;
+  logoutStorageError: boolean;
+  logoutNotice: string;
   retrySession(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
@@ -29,6 +31,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession>();
   const [restoring, setRestoring] = useState(true);
   const [recoveryRequired, setRecoveryRequired] = useState(false);
+  const [logoutStorageError, setLogoutStorageError] = useState(false);
+  const [logoutNotice, setLogoutNotice] = useState('');
+  const signingOut = useRef(false);
   const renewal = useRef<{ token: string; promise: Promise<AuthSession> } | null>(null);
   const restoringNow = useRef(false);
   const pendingStorage = useRef<AuthSession>(undefined);
@@ -80,32 +85,44 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await saveSession(next);
     sessionGeneration.current += 1;
     renewal.current = null;
+    setLogoutNotice('');
     setSession(next);
   }
 
   async function signOut() {
+    if (signingOut.current) return;
+    signingOut.current = true;
     const current = session;
     const inFlight = renewal.current;
+    const pending = pendingStorage.current;
     sessionGeneration.current += 1;
     renewal.current = null;
     pendingStorage.current = undefined;
+    setLogoutStorageError(false);
     setRestoring(true);
     setSession(undefined);
     try {
-      const active = await inFlight?.promise.catch(() => undefined) ?? current;
-      await clearSession();
+      const active = await inFlight?.promise.catch(() => undefined) ?? pending ?? current;
+      try {
+        await clearSession();
+      } catch {
+        setLogoutStorageError(true);
+      }
       if (active) {
         try {
           await logoutParticipant(active.accessToken);
         } catch (error) {
-          if (!isRejectedSession(error) || !isExpiredSession((error as { status?: number }).status)) return;
+          if (!isExpiredSession((error as { status?: number }).status)) throw error;
           const renewed = await refreshParticipant(active.refreshToken);
           await logoutParticipant(renewed.accessToken);
         }
       }
-    } catch {
-      // Local sign-out still completes if the server cannot be reached.
+    } catch (error) {
+      if (!isRejectedSession(error)) {
+        setLogoutNotice('Server sign-out could not be confirmed. Your session was removed from the app.');
+      }
     } finally {
+      signingOut.current = false;
       setRestoring(false);
     }
   }
@@ -186,7 +203,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, retrySession, signIn, signOut, authenticatedFetch, syncParticipantRoles, syncEmailVerified }}>
+    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, logoutStorageError, logoutNotice, retrySession, signIn, signOut, authenticatedFetch, syncParticipantRoles, syncEmailVerified }}>
       {children}
     </AuthContext.Provider>
   );

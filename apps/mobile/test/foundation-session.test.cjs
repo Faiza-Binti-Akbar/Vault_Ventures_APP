@@ -97,6 +97,11 @@ test('root layout does not mount protected screens until validated and removes a
   assert.equal(recovery.type, 'shell');
   recovery.props.children.props.onPress();
   assert.equal(retries, 1);
+  state = { logoutStorageError: true, account: saved.account, signOut: async () => { retries += 1; } };
+  const failedLogout = render();
+  assert.equal(failedLogout.type, 'shell');
+  failedLogout.props.children.props.onPress();
+  assert.equal(retries, 2);
   state = { account: saved.account };
   const allowed = render();
   assert.equal(allowed.props.children[1].props.guard, true);

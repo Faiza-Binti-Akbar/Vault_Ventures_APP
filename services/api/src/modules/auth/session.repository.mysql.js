@@ -31,27 +31,47 @@ class MySqlSessionRepository {
     return rows.length === 1;
   }
 
-  async createSession({ accountDbId, refreshTokenHash, expiresAt, deviceLabel }) {
+  async createSession({ accountDbId, expectedPasswordHash, refreshTokenHash, expiresAt, deviceLabel }) {
     const sessionId = crypto.randomUUID();
     const familyId = crypto.randomUUID();
-    await this.pool.execute(
+    const connection = await this.pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [[account]] = await connection.execute('SELECT password_hash, status FROM accounts WHERE id = ? FOR UPDATE', [accountDbId]);
+      if (account?.status !== 'active' || account.password_hash !== expectedPasswordHash) {
+        await connection.rollback();
+        return null;
+      }
+      await connection.execute(
       `INSERT INTO auth_sessions
          (public_id, family_id, account_id, refresh_token_hash, issued_at,
           expires_at, device_label)
        VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3), ?, ?)`,
       [sessionId, familyId, accountDbId, refreshTokenHash, expiresAt, deviceLabel ?? null],
     );
-    await this.pool.execute(
+    await connection.execute(
       'UPDATE accounts SET last_login_at = UTC_TIMESTAMP(3) WHERE id = ?',
       [accountDbId],
     );
-    return { sessionId, familyId };
+      await connection.commit();
+      return { sessionId, familyId };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   }
 
   async rotateSession({ refreshTokenHash, nextRefreshTokenHash, expiresAt }) {
     const connection = await this.pool.getConnection();
     try {
+      const [[owner]] = await connection.execute(
+        'SELECT account_id FROM auth_sessions WHERE refresh_token_hash = ?', [refreshTokenHash],
+      );
+      if (!owner) return { status: 'invalid' };
       await connection.beginTransaction();
+      await connection.execute('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [owner.account_id]);
       const [rows] = await connection.execute(
         `SELECT s.id, s.public_id, s.family_id, s.account_id, s.consumed_at,
                 s.revoked_at, s.expires_at, a.public_id AS account_public_id,
@@ -143,6 +163,28 @@ class MySqlSessionRepository {
       [reason, sessionId],
     );
     return result.affectedRows > 0;
+  }
+
+  async revokeSessionFamily(sessionId, accountDbId) {
+    const connection = await this.pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.execute('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [accountDbId]);
+      await connection.execute(
+        `UPDATE auth_sessions AS member
+         JOIN auth_sessions AS origin ON origin.family_id = member.family_id
+           AND origin.account_id = member.account_id
+         SET member.revoked_at = UTC_TIMESTAMP(3), member.revoked_reason = 'logout'
+         WHERE origin.public_id = ? AND origin.account_id = ? AND member.revoked_at IS NULL`,
+        [sessionId, accountDbId],
+      );
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   }
 }
 

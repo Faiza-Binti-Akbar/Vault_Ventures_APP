@@ -6,7 +6,7 @@ import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Notice } from '../components/Notice';
-import { RegistrationApiError, requestPasswordRecovery } from '../services/authApi';
+import { RegistrationApiError, requestPasswordRecovery, resetParticipantPassword } from '../services/authApi';
 import { colors, radius } from '../theme';
 import { validateEmail } from '../utils/validation';
 
@@ -15,6 +15,11 @@ export default function ForgotPasswordScreen() {
   const [emailError, setEmailError] = useState('');
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [stage, setStage] = useState<'request' | 'code' | 'password' | 'done'>('request');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [visible, setVisible] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [resendUntil, setResendUntil] = useState(0);
   const [now, setNow] = useState(0);
@@ -66,6 +71,68 @@ export default function ForgotPasswordScreen() {
     setNow(0);
   }
 
+  async function reset() {
+    if (inFlight.current) return;
+    if (!/^\d{6}$/.test(code)) {
+      setFeedback('Enter the six-digit recovery code.');
+      return;
+    }
+    if (stage === 'code') {
+      setFeedback('');
+      setStage('password');
+      return;
+    }
+    if (password.length < 12 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+      setFeedback('Use at least 12 characters with uppercase, lowercase and a number.');
+      return;
+    }
+    if (password !== confirmation) {
+      setFeedback('Passwords do not match.');
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    setFeedback('');
+    try {
+      await resetParticipantPassword(email, code, password);
+      setCode('');
+      setPassword('');
+      setConfirmation('');
+      setStage('done');
+    } catch (error) {
+      if (error instanceof RegistrationApiError && error.code === 'RECOVERY_CODE_INVALID') {
+        setCode('');
+        setStage('code');
+      }
+      setFeedback(error instanceof RegistrationApiError ? error.message : 'Could not reset your password. Try again.');
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (stage !== 'request') return (
+    <AuthShell compact eyebrow="Account recovery"
+      title={stage === 'done' ? 'Password updated' : stage === 'code' ? 'Recovery code' : 'Reset password'}
+      subtitle={stage === 'done' ? 'Sign in with your new password.' : stage === 'code' ? 'Enter the six-digit code from your email.' : 'Choose and confirm your new password.'}>
+      <View style={styles.card}>
+        {stage === 'code' ? <FormField label="Recovery code" value={code} onChangeText={setCode}
+          keyboardType="number-pad" maxLength={6} editable={!busy} /> : null}
+        {stage === 'password' ? <>
+          <FormField label="New password" value={password} onChangeText={setPassword} secureTextEntry={!visible} editable={!busy} />
+          <FormField label="Confirm password" value={confirmation} onChangeText={setConfirmation} secureTextEntry={!visible} editable={!busy} />
+          <Button label={visible ? 'Hide passwords' : 'Show passwords'} variant="ghost" disabled={busy} onPress={() => setVisible(!visible)} />
+        </> : null}
+        {feedback ? <Notice tone="error" title="Password recovery" message={feedback} /> : null}
+        {stage === 'done' ? <Button label="Sign in" onPress={() => router.replace('/login')} /> : <>
+          <Button label={stage === 'code' ? 'Continue' : 'Reset password'} disabled={busy} loading={busy} onPress={() => void reset()} />
+          <Button label={stage === 'code' ? 'Back to recovery request' : 'Edit recovery code'} variant="ghost" disabled={busy}
+            onPress={() => { setFeedback(''); setStage(stage === 'code' ? 'request' : 'code'); }} />
+        </>}
+      </View>
+    </AuthShell>
+  );
+
   return (
     <AuthShell
       compact
@@ -105,6 +172,7 @@ export default function ForgotPasswordScreen() {
               A recovery code expires after 10 minutes.
             </Text>
             {feedback ? <Notice tone="error" title="Recovery request" message={feedback} /> : null}
+            <Button label="Enter recovery code" disabled={busy} onPress={() => { setFeedback(''); setStage('code'); }} />
             <Button
               label={resendWait ? `Request another code in ${resendWait}s` : 'Request another code'}
               disabled={busy || resendWait > 0}

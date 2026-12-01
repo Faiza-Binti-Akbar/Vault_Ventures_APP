@@ -72,6 +72,12 @@ test('participant refresh replay only revokes that participant account and famil
     async rollback() { assert.fail('Unexpected rollback'); },
     release() {},
     async execute(sql, parameters) {
+      if (sql.startsWith('SELECT account_id')) return [[{ account_id: 7 }]];
+      if (sql.startsWith('SELECT id FROM accounts')) {
+        assert.match(sql, /FOR UPDATE/);
+        assert.deepEqual(parameters, [7]);
+        return [[{ id: 7 }]];
+      }
       if (sql.includes('JOIN accounts')) return [[{ consumed_at: true, family_id: 'family', account_id: 7 }]];
       writes.push({ sql, parameters });
       return [{ affectedRows: 1 }];

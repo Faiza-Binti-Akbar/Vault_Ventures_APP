@@ -52,6 +52,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   app.post('/api/v1/test/email-verification-requests', participantAuth, otp.request);
   app.post('/api/v1/test/email-verifications', participantAuth, otp.confirm);
   app.post('/api/v1/test/password-reset-requests', validatePasswordResetRequest, passwordRecovery.request);
+  app.post('/api/v1/test/password-resets', passwordRecovery.complete);
   app.use(require('../src/app'));
   app.use(errorHandler);
   const server = app.listen(0, '127.0.0.1');
@@ -96,6 +97,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal((await request('/auth/register', stale)).status, 400);
   const [[rollback]] = await pool.execute('SELECT COUNT(*) AS total FROM accounts WHERE email = ?', [founder.email]);
   assert.equal(Number(rollback.total), 0);
+  let originalProfessionalSession;
   for (const input of [founder, investor, professional]) {
     const result = await request('/auth/register', input);
     assert.equal(result.status, 201, JSON.stringify(result.payload.error ?? {}));
@@ -106,6 +108,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
     assert.equal((await request('/auth/register', input)).status, 409);
     const login = await request('/auth/login', { email: input.email, password });
     assert.equal(login.status, 200);
+    if (input === professional) originalProfessionalSession = login.payload.data;
     const profile = await request('/me/profile', undefined, login.payload.data.accessToken);
     assert.equal(profile.status, 200);
     assert.equal(profile.payload.data.roleCode, input.roles[0]);
@@ -288,7 +291,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal((await request('/auth/password-resets', {
     code: latestRecoveryCode,
     password: 'NotImplemented9',
-  })).status, 404);
+  })).status, 400);
 
   const me = await request('/auth/me', undefined, token);
   assert.equal(me.payload.data.emailVerified, true);
@@ -311,4 +314,74 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal(confirmationLimit.status, 429);
   assert.ok(Number(confirmationLimit.retryAfter) > 0);
   assert.equal((await request('/auth/me', undefined, proToken)).payload.data.emailVerified, false);
+
+  const completeReset = (input) => request('/test/password-resets', input);
+  const newPassword = `Reset9${randomBytes(16).toString('hex')}`;
+  const issueReset = async () => {
+    await pool.execute("UPDATE participant_password_recovery_events SET occurred_ms = occurred_ms - 61000 WHERE account_id = ? AND event_kind = 'delivery'", [pro.id]);
+    assert.equal((await recoveryRequest(professional.email)).status, 202);
+    return { email: professional.email, code: recoveryMessages.at(-1).text.match(/\b\d{6}\b/)[0], newPassword };
+  };
+  const expired = await issueReset();
+  await pool.execute('UPDATE participant_password_reset_codes SET expires_ms = 0 WHERE account_id = ?', [pro.id]);
+  assert.equal((await completeReset(expired)).status, 400);
+  const locked = await issueReset();
+  const wrongCode = locked.code === '000000' ? '000001' : '000000';
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await completeReset({ ...locked, code: wrongCode })).status, 400);
+  }
+  assert.equal((await completeReset(locked)).status, 400);
+  const hourly = await issueReset();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    assert.equal((await completeReset({ ...hourly, code: hourly.code === '000000' ? '000001' : '000000' })).status, 400);
+  }
+  assert.equal((await completeReset(hourly)).status, 400);
+  await pool.execute("UPDATE participant_password_recovery_events SET occurred_ms = occurred_ms - 3601000 WHERE account_id = ? AND event_kind = 'confirmation'", [pro.id]);
+  const resetInput = await issueReset();
+  const resetCode = resetInput.code;
+  const unknownReset = await request('/test/password-resets', { ...resetInput, email: unknownEmail });
+  const invalidReset = await request('/test/password-resets', { ...resetInput, code: resetCode === '000000' ? '000001' : '000000' });
+  assert.equal(unknownReset.status, 400);
+  assert.deepEqual(invalidReset.payload.error, unknownReset.payload.error);
+  const resets = await Promise.all([request('/test/password-resets', resetInput), request('/test/password-resets', resetInput)]);
+  assert.deepEqual(resets.map(({ status }) => status).sort(), [200, 400]);
+  for (const session of [originalProfessionalSession, proLogin.payload.data]) {
+    assert.equal((await request('/auth/me', undefined, session.accessToken)).status, 401);
+    assert.equal((await request('/auth/refresh', { refreshToken: session.refreshToken })).status, 401);
+  }
+  assert.equal((await request('/auth/login', { email: professional.email, password })).status, 401);
+  const fresh = await request('/auth/login', { email: professional.email, password: newPassword });
+  assert.equal(fresh.status, 200);
+  const preserved = await request('/me/profile', undefined, fresh.payload.data.accessToken);
+  assert.equal(preserved.payload.data.profileFields.displayName, professional.details.name);
+  assert.equal((await request('/auth/me', undefined, token)).status, 200);
+
+  const secondDevice = await request('/auth/login', { email: professional.email, password: newPassword });
+  assert.equal(secondDevice.status, 200);
+  const firstDevice = fresh.payload.data;
+  const rotated = await request('/auth/refresh', { refreshToken: firstDevice.refreshToken });
+  assert.equal(rotated.status, 200);
+  assert.equal((await request('/auth/refresh', { refreshToken: firstDevice.refreshToken })).status, 401);
+  assert.equal((await request('/auth/me', undefined, rotated.payload.data.accessToken)).status, 401);
+
+  const beforeLogout = secondDevice.payload.data;
+  const successor = await request('/auth/refresh', { refreshToken: beforeLogout.refreshToken });
+  assert.equal(successor.status, 200);
+  const logout = await fetch(base + '/auth/logout', {
+    method: 'POST', headers: { Authorization: `Bearer ${beforeLogout.accessToken}` },
+  });
+  assert.equal(logout.status, 204);
+  assert.equal((await request('/auth/me', undefined, successor.payload.data.accessToken)).status, 401);
+  assert.equal((await request('/auth/refresh', { refreshToken: successor.payload.data.refreshToken })).status, 401);
+  assert.equal((await request('/auth/me', undefined, token)).status, 200);
+
+  await pool.execute('UPDATE accounts SET status = ? WHERE id = ?', ['suspended', account.id]);
+  try {
+    const suspended = await request('/auth/me', undefined, token);
+    assert.equal(suspended.status, 403);
+    assert.equal(suspended.payload.error.code, 'ACCOUNT_SUSPENDED');
+  } finally {
+    await pool.execute('UPDATE accounts SET status = ? WHERE id = ?', ['active', account.id]);
+  }
+  assert.equal((await request('/auth/me', undefined, token)).status, 401);
 });

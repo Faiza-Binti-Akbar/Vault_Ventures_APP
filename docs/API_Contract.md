@@ -310,7 +310,7 @@ Reusable bodies: `Credentials={email!:string,password!:string}`; `Cursor={cursor
 | E002 | none | Credentials | Account plus opaque session result; 200 | Neutral auth errors; session fields PENDING; A |
 | E003 | none | none | no content; 204 | Current participant session; idempotent; A; session model PENDING |
 | E004 | none | email! | expiresIn, resendAfter; 202 | `Cache-Control: no-store`; identical response for known/unknown/inactive/cooldown/quota-limited addresses; five delivery requests/account/rolling hour, 60-second cooldown; six-digit, ten-minute code; keyed hash and dedicated recovery storage; SMTP disabled |
-| E005 | none | token!, newPassword! | changedAt; 200 | One-time token; I/A; password policy PENDING |
+| E005 | none | email!, code!, newPassword! | changedAt; 200 | Six-digit recovery code and existing Participant password strength rules. Neutral code rejection. Atomic password update, code consumption and revocation of all sessions for the participant. |
 | E006 | Participant session | code! (six-digit string) | emailVerified; 200 | Own email; invalid or expired code 400; throttling 429 with Retry-After; disabled delivery 503 |
 | Step 01.3 request/resend | Participant session | Empty JSON object | expiresIn, resendAfter; 202 (or emailVerified; 200 for already verified) | Account email comes from the server; throttling 429 with Retry-After; disabled delivery 503 |
 | E007 | none | phone!, code! | verifiedAt; 200 | Authenticated; CONDITIONAL phone feature |
