@@ -17,6 +17,27 @@ export async function getSignupResources(): Promise<SignupResources> {
   return readEnvelope(await fetch(`${apiBaseUrl()}/api/v1/auth/signup-resources`));
 }
 
+export async function submitEmailVerification(
+  authenticatedFetch: (url: string, init: RequestInit) => Promise<Response>,
+  code?: string,
+) {
+  const route = code === undefined ? 'email-verification-requests' : 'email-verifications';
+  const response = await authenticatedFetch(`${apiBaseUrl()}/api/v1/auth/${route}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(code === undefined ? {} : { code }),
+  });
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('Retry-After'));
+    return { retryAfter: Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60 };
+  }
+  return readEnvelope<{ emailVerified?: boolean; resendAfter?: number; retryAfter?: number }>(response);
+}
+
+export function requestPasswordRecovery(email: string): Promise<{ expiresIn: number; resendAfter: number }> {
+  return authPost('/api/v1/auth/password-reset-requests', { email: email.trim().toLowerCase() });
+}
+
 export type RegisteredAccount = {
   accountId: string;
   emailVerified: false;

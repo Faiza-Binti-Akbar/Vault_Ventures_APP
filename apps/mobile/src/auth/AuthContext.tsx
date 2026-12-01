@@ -20,6 +20,7 @@ type AuthContextValue = {
   signOut(): Promise<void>;
   authenticatedFetch(path: string, init?: RequestInit): Promise<Response>;
   syncParticipantRoles(accountId: string, roles: ParticipantAccount['roles']): void;
+  syncEmailVerified(accountId: string): void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -178,8 +179,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
   }, []);
 
+  const syncEmailVerified = useCallback((accountId: string) => {
+    setSession((current) => current?.account.accountId === accountId
+      ? { ...current, account: { ...current.account, emailVerified: true } }
+      : current);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, retrySession, signIn, signOut, authenticatedFetch, syncParticipantRoles }}>
+    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, retrySession, signIn, signOut, authenticatedFetch, syncParticipantRoles, syncEmailVerified }}>
       {children}
     </AuthContext.Provider>
   );

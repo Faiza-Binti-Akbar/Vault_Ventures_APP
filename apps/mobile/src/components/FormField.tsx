@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -14,6 +14,7 @@ type FormFieldProps = TextInputProps & {
   label: string;
   error?: string;
   password?: boolean;
+  ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
 export function FormField({ label, error, password = false, ...inputProps }: FormFieldProps) {
@@ -39,6 +40,7 @@ export function FormField({ label, error, password = false, ...inputProps }: For
           <Pressable
             accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
             accessibilityRole="button"
+            disabled={inputProps.editable === false}
             hitSlop={10}
             onPress={() => setShowPassword((current) => !current)}
           >

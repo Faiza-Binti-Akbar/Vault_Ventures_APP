@@ -12,6 +12,32 @@ Local implementation uses one starting membership, the existing account display 
 
 Vault Ventures Mobile App · PARTIALLY IMPLEMENTED
 
+## Step 01.2 — Sign In implementation notes
+
+Legacy source review found Laravel 12 and Sanctum 4.3, a normalized email request with Bcrypt password input validation, generic invalid-credential feedback, and login limits by email/IP and IP. The web guard regenerates the cookie session after login and returns role and verification data. Logout invalidates the session. These are static findings from the legacy backend.
+
+The mobile screen uses the existing participant session API, native secure storage and protected route guards. It validates email and password presence, focuses the password field from the email keyboard, and guards against overlapping submissions from the keyboard and button. Recovery entry feedback is informational.
+
+Participant Sign In enforces the approved 5/30 limits in 60-second fixed windows before validation and credential checking, after JSON parsing. Blocked requests do not extend windows. HTTP 429 carries a generic error and Retry-After in seconds. The mobile client displays a wait message and does not automatically retry.
+
+The limiter uses the direct socket address and ignores forwarding headers. Clients behind a proxy or shared NAT can share a quota. The local demo uses bounded per-process memory. A restart clears counters and multiple instances each enforce independent quotas. The capacity ceiling temporarily rejects new buckets rather than evicting active limits. Proxy deployments and shared quotas require trusted ingress configuration and shared enforcement.
+
+No physical-device Sign In acceptance evidence is recorded in this checkpoint.
+
+## Step 01.3 — Email OTP preparation
+
+The Participant API exposes authenticated request/resend and confirmation for the email stored on the account. The forward-only migration adds a current challenge and account-scoped rolling quota events. Requests serialize on the account row. Failed transport attempts consume delivery quota, and only successful confirmation updates the email verification timestamp. Verification does not change Tier 0 or gate existing participant routes. Expired events are pruned per active account and event type; a global retention job remains future operational work. Verification infrastructure is implemented; live delivery and physical-device acceptance remain deferred.
+
+Live delivery is deferred. Runtime routes use the disabled delivery adapter. Before live activation, select and install an approved SMTP adapter for the reusable delivery interface, configure host, port, TLS mode, sender, SMTP username/password and a separate persistent random OTP HMAC key of at least 32 bytes through secret configuration. Require explicit enablement after configuration and migration ledger verification. Check TLS, sender authentication, real inbox/spam delivery, resend invalidation, rate limits, expiry, verification persistence across relaunch, and continuation of permitted Tier 0 workflows on a physical device. Keep SMTP and OTP values out of logs and committed files. The isolated transport is injected only into the opt-in automated integration test.
+
+## Step 01.4 — Forgot Password request
+
+The owner approved G-04 / DEC-052 Option C: an emailed one-time code is entered in the mobile app. The Forgot Password screen submits only a normalized email and always receives the same `202` response for known, unknown, inactive, cooldown-limited, or quota-limited addresses. A known active account receives a six-digit code through the reusable delivery interface; the code is valid for ten minutes, the prior code is replaced on resend, and delivery requests are limited to five per account per rolling hour with a 60-second cooldown. Failed delivery attempts consume quota and are logged without email or code values. Recovery codes use their own table and HMAC domain/key, separate from Email Verification. Confirmation limits are recorded for Step 01.5 but code confirmation and password mutation are not implemented here.
+
+Live delivery remains disabled. Automated integration injects an isolated in-memory test transport only. Before live activation, configure and explicitly enable an approved SMTP adapter with host, port, TLS mode, sender, SMTP username/password, and a distinct persistent random `PASSWORD_RECOVERY_HMAC_KEY` of at least 32 bytes (base64-encoded); verify the migration ledger and target first. Test TLS, sender authentication, real inbox/spam delivery, delivery failure reporting, resend replacement, 10-minute expiry, 60-second cooldown, five delivery requests/account/hour, and physical-device accessibility/retry behavior. Keep provider credentials and HMAC keys out of logs and committed files.
+
+Focused legacy audit: the active repository contains no legacy Laravel password-recovery routes or implementation to inspect. G-01 identifies the old platform as read-only reference, but no legacy source files were supplied in this workspace; therefore no legacy delivery, token, or expiry behavior is asserted. The current API catalogue provides API-E-004 for neutral requests and API-E-005 for completion; Step 01.4 implements only API-E-004.
+
 ## 1. Agent Role
 
 Act as senior product/mobile, backend, database, UX and QA engineer. Alvi leads Participant delivery; coordinate Faiza-owned surfaces wherever this phase consumes them.
@@ -150,7 +176,7 @@ All approved journeys work end to end with the specified UI states, durable data
 
 ## 32. Dependencies and Pending Decisions
 
-G-03, G-04, G-05, OD-04, OD-08, DEC-016, DEC-026, BC-15. Re-read the Decision Register when the phase is assigned. Do not widen scope or enable a dependent branch while its required decision remains pending.
+G-03, G-05, OD-04, OD-08, DEC-016, DEC-026, BC-15. G-04 / DEC-052 was approved as Option C on 2026-11-30; live delivery remains gated. Re-read the Decision Register when the phase is assigned. Do not widen scope or enable a dependent branch while its required decision remains pending.
 
 ## 33. Git and Documentation
 

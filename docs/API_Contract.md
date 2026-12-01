@@ -184,9 +184,10 @@ All profiles also return 400, 401, 423, 429 and safe 5xx where applicable. Prote
 | Step 01.1 local demo | GET `/auth/signup-resources` | Mobile | Public local demo | Read the allowlisted industry, stage, skill and proficiency catalogs and the approved demo legal documents | L | Local demo | E007,E009 |
 | API-E-002 | POST `/auth/login` | Mobile | Public credentials | Participant login | W | R1 S; session model PENDING | BE-AUTH-005..008 | E001 core; E005 only with MC1/session option |
 | API-E-003 | POST `/auth/logout` | Mobile | Participant session | Revoke current session | W | R1 S; PENDING model | BE-AUTH-009 | E001 core revocation alternative; E005 only with MC1/session option |
-| API-E-004 | POST `/auth/password-reset-requests` | Mobile | Public email | Request neutral reset flow | C | R1 S | BE-AUTH-010/011 | E004 |
+| API-E-004 | POST `/auth/password-reset-requests` | Mobile | Public email | Request a neutral in-app recovery code | C | Step 01.4 implemented; live delivery deferred | BE-AUTH-010/011 | E004 |
 | API-E-005 | POST `/auth/password-resets` | Mobile | Valid one-time token | Complete reset | W | R1 S | BE-AUTH-011 | E001,E004 |
-| API-E-006 | POST `/auth/email-verifications` | Mobile | Valid one-time token | Verify email | W | R1 S | BE-AUTH-003 | E001,E004 |
+| API-E-006 | POST `/auth/email-verifications` | Mobile | Authenticated participant, own email | Confirm six-digit Email OTP | W | Step 01.3 preparation; live delivery deferred | BE-AUTH-003 | E001,E004 |
+| Step 01.3 | POST `/auth/email-verification-requests` | Mobile | Authenticated participant, own email | Request or resend an Email OTP | W | Step 01.3 preparation; live delivery deferred | BE-AUTH-003 | E001,E004 |
 | API-E-007 | POST `/auth/phone-verifications` | Mobile | Participant | Verify phone | W | R1 CND | BE-AUTH-012 | E006 |
 | API-E-008 | GET `/me` | Mobile | Participant | Current account/status/tier | R | R1 S | BE-USR-001..004 | E001,E002 |
 | API-E-009 | GET `/me/roles` | Mobile | Participant | Held global roles | L | R1 S | BE-ROL-001..005 | E002 |
@@ -308,9 +309,10 @@ Reusable bodies: `Credentials={email!:string,password!:string}`; `Cursor={cursor
 | E001 | P none; Q none | email!, password!, roles![], consents![documentCode,version] | Account; 201 | Public participant; I/A; role/consent validation |
 | E002 | none | Credentials | Account plus opaque session result; 200 | Neutral auth errors; session fields PENDING; A |
 | E003 | none | none | no content; 204 | Current participant session; idempotent; A; session model PENDING |
-| E004 | none | email! | accepted:true; 202 | Neutral existence response; I/rate limit |
+| E004 | none | email! | expiresIn, resendAfter; 202 | `Cache-Control: no-store`; identical response for known/unknown/inactive/cooldown/quota-limited addresses; five delivery requests/account/rolling hour, 60-second cooldown; six-digit, ten-minute code; keyed hash and dedicated recovery storage; SMTP disabled |
 | E005 | none | token!, newPassword! | changedAt; 200 | One-time token; I/A; password policy PENDING |
-| E006 | none | token! | verifiedAt; 200 | One-time token; I/A |
+| E006 | Participant session | code! (six-digit string) | emailVerified; 200 | Own email; invalid or expired code 400; throttling 429 with Retry-After; disabled delivery 503 |
+| Step 01.3 request/resend | Participant session | Empty JSON object | expiresIn, resendAfter; 202 (or emailVerified; 200 for already verified) | Account email comes from the server; throttling 429 with Retry-After; disabled delivery 503 |
 | E007 | none | phone!, code! | verifiedAt; 200 | Authenticated; CONDITIONAL phone feature |
 | E008 | none | none | Account; 200 | Participant self |
 | E009 | Q Cursor | none | Page<{roleCode,status}> | Participant self |

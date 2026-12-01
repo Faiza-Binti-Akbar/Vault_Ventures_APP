@@ -44,6 +44,7 @@ export default function HomeScreen() {
       {profileError ? <Notice tone="error" title="Profile progress unavailable" message="Your profile summary could not be loaded. Open My profile to try again." /> : null}
       <View style={styles.actions}>
         <Button label="My profile" onPress={() => router.push('/profile')} />
+        {account && !account.emailVerified ? <Button label="Verify email" variant="secondary" onPress={() => router.push('/verify-email')} /> : null}
         <Button label="Sign out" onPress={() => void signOut()} variant="secondary" />
       </View>
     </AuthShell>

@@ -50,6 +50,8 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261128120400_participant_profile_m04_corrections',
       '20261129120000_founder_experience_industry',
       '20261129130000_participant_signup_profile',
+      '20261130120000_participant_email_otp',
+      '20261130130000_participant_password_recovery',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -67,6 +69,11 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
   assert.match(founderIndustry, /ADD COLUMN industry_entry_id BIGINT UNSIGNED NULL/);
   assert.match(founderIndustry, /REFERENCES reference_list_entries\(id\)/);
   assert.match(founderIndustry, /ON DELETE RESTRICT ON UPDATE RESTRICT/);
+  const passwordRecovery = migrations.find(({ version }) => version === '20261130130000_participant_password_recovery').sql;
+  assert.match(passwordRecovery, /CREATE TABLE participant_password_reset_codes/);
+  assert.match(passwordRecovery, /code_mac BINARY\(32\) NOT NULL/);
+  assert.match(passwordRecovery, /expires_ms BIGINT UNSIGNED NOT NULL/);
+  assert.match(passwordRecovery, /event_kind ENUM\('delivery', 'confirmation'\)/);
 });
 
 test('migration history prevents silent reruns', async () => {

@@ -325,7 +325,7 @@ Reading guide: every table follows CV-02..CV-10. PK, PID, TS or CT are implied b
 | DB-E001 | accounts | Participant credentials, tier, status | BE-AUTH-001..014, BE-VER-001, AD-USR-007 | R1 | SOURCED | G-03, BE-DEC-04, DEC-016 |
 | DB-E002 | account_roles | Role enrolment per account | BE-USR-001..004, BE-ROL-005 | R1 | SOURCED | DEC-005, G-06, BE-DEC-12 |
 | DB-E003 | admin_accounts | Admin identity, provisioning record | BE-AUTH-015, BE-ADM-014/016, AD-AUT-001..017 | R1 REQUIRED | SOURCED | OD-08, OD-09, OD-11, DEC-038 |
-| DB-E004 | account_one_time_tokens | Email verification and reset tokens | BE-AUTH-005/006/011 | R1 | CONDITIONAL | G-04 (link or code) |
+| DB-E004 | Purpose-scoped one-time credential stores | Email verification and password recovery credentials in separate physical tables | BE-AUTH-005/006/011 | R1 | SOURCED | - |
 | DB-E005 | auth_sessions | Server-side session or refresh tracking, revocation | BE-AUTH-009/010/013, AD-AUT-007/012 | R1 | CONDITIONAL | G-03, G-05, OD-08, OD-11 |
 | DB-E006 | phone_verification_codes | Phone verification codes | BE-AUTH-007 | R1 | CONDITIONAL | DEC-016, OD-04 |
 | DB-E007 | legal_document_versions | Versioned Terms, simulation disclaimer, NDA template | BE-AUTH-002, BE-DIS-007 | R1 | SOURCED | BC-15 (texts) |
@@ -337,7 +337,10 @@ Reading guide: every table follows CV-02..CV-10. PK, PID, TS or CT are implied b
 | accounts | email VARCHAR(254); password_hash VARCHAR(255); display_name VARCHAR(120); email_verified_at DATETIME(3)?; phone_e164 VARCHAR(20)?; phone_verified_at DATETIME(3)?; verification_tier TINYINT UNSIGNED =0; status VARCHAR(20) ='active'; suspended_at DATETIME(3)?; last_login_at DATETIME(3)? | PID, TS | none | email (case rule PENDING) | S2, S4 | RET-B |
 | account_roles | account_id BIGINT UNSIGNED; role_code VARCHAR(20); enrolled_at DATETIME(3); removed_at DATETIME(3)? | TS | account_id -> accounts.id | (account_id, role_code) | S2 | RET-B |
 | admin_accounts | email VARCHAR(254); password_hash VARCHAR(255); display_name VARCHAR(120); status VARCHAR(20) ='active'; provisioned_at DATETIME(3); provisioned_by_admin_id BIGINT UNSIGNED?; last_login_at DATETIME(3)? | PID, TS | provisioned_by_admin_id -> admin_accounts.id | email | S4 | RET-A |
-| account_one_time_tokens | account_id; purpose VARCHAR(30); token_hash CHAR(64); expires_at DATETIME(3); consumed_at DATETIME(3)?; attempt_count SMALLINT UNSIGNED =0 | CT | account_id -> accounts.id | token_hash | S4 | RET-C |
+| participant_email_otps | account_id; email VARCHAR(254); nonce CHAR(36); code_mac BINARY(32); expires_ms BIGINT UNSIGNED; attempts TINYINT UNSIGNED =0 | CT | account_id -> accounts.id | account_id | S4 | RET-C |
+| participant_password_reset_codes | account_id; email VARCHAR(254); nonce CHAR(36); code_mac BINARY(32); expires_ms BIGINT UNSIGNED; attempts TINYINT UNSIGNED =0 | CT | account_id -> accounts.id | account_id | S4 | RET-C |
+| participant_email_otp_events | account_id; event_kind ENUM('delivery','confirm'); occurred_ms BIGINT UNSIGNED | CT | account_id -> accounts.id | none; `(account_id,event_kind,occurred_ms)` index | S4 | RET-C |
+| participant_password_recovery_events | account_id; event_kind ENUM('delivery','confirmation'); occurred_ms BIGINT UNSIGNED | CT | account_id -> accounts.id | none; `(account_id,event_kind,occurred_ms)` index | S4 | RET-C |
 | auth_sessions | account_id?; admin_account_id?; token_family_hash CHAR(64); issued_at DATETIME(3); expires_at DATETIME(3); revoked_at DATETIME(3)?; revoked_reason VARCHAR(40)?; device_label VARCHAR(80)? | CT | account_id -> accounts.id; admin_account_id -> admin_accounts.id | token_family_hash | S4 | RET-C |
 | phone_verification_codes | account_id; code_hash CHAR(64); expires_at DATETIME(3); consumed_at DATETIME(3)?; attempt_count SMALLINT UNSIGNED =0 | CT | account_id -> accounts.id | none | S4 | RET-C |
 | legal_document_versions | doc_type VARCHAR(30); version_label VARCHAR(30); body_text MEDIUMTEXT?; content_sha256 CHAR(64)?; effective_from DATETIME(3); retired_at DATETIME(3)? | CT | none | (doc_type, version_label) | S1 | RET-A |
@@ -567,7 +570,7 @@ Admin accounts live in admin_accounts, separate from accounts: no row can be bot
 | Topic | Design | Status |
 |---|---|---|
 | Password hashing | password_hash VARCHAR(255) holds an adaptive salted hash; algorithm and policy PENDING (BE-DEC-04) | PROPOSED |
-| Email and phone verification | email_verified_at, phone_verified_at on accounts; tokens hashed in DB-E004 (link or code, G-04 PENDING); phone codes DB-E006 only if DEC-016 requires | CONDITIONAL |
+| Email verification and password recovery | email_verified_at on accounts; purpose-separated Email OTP and password-recovery codes use keyed hashes in DB-E004; phone codes DB-E006 only if DEC-016 requires | CONDITIONAL |
 | Suspension and restoration | accounts.status and suspended_at; reason and actor in audit_log_entries (AD-EVT-012/013); reason visibility to the user UNKNOWN | PROPOSED |
 | Admin disablement | admin_accounts.status; mechanism UNKNOWN (AD-DEC-04) | PENDING |
 | Rate limiting | Not stored in this database (store PENDING) | PENDING |
@@ -1065,7 +1068,7 @@ No database, test or tool exists today; no criterion has been met. Tests run aga
 | DB-AC-044 | Given any simulated record with is_simulated = 0, when inserted, then it is rejected (CK-11). | BE-AC-030 | R2 |
 | DB-AC-045 | Given a repeated idempotency_key, then one funding and one commission row exist. | 17.10 | R2 |
 | DB-AC-046 | Given the R3 migrations, when applied after R1 and R2, then no R1 or R2 table is altered incompatibly. | Section 18.4 | R3 |
-| DB-AC-047 | Given a clean database, when mandatory M01..M10 are applied without MC/MP groups, R1 core and Tier 1 review exist; conditional DB-E004..E006/E026/E031/E032/E034/E052, DB-E045 and DB-E054..E080 do not. | Section 18 | R1 |
+| DB-AC-047 | Given a clean database, when mandatory M01..M10 are applied without MC/MP groups, R1 core and Tier 1 review exist; conditional DB-E005..E006/E026/E031/E032/E034/E052, DB-E045 and DB-E054..E080 do not. | Section 18 | R1 |
 | DB-AC-048 | Given the R1-only schema, when the Section 13.1 verification workflow is run end to end with the Web Admin and mobile app, then it completes without any R2 or R3 table. | AD-AC-021, AD-AC-058 | R1 |
 | DB-AC-049 | Given a fresh deployment, when row counts of all tables are taken, then they are zero except approved seeds and no legacy data exists. | BE-AC-037 | R1 |
 | DB-AC-050 | Given membership in Business A and a Business B resource id, when a protected Business operation is attempted, then it is refused before data selection/write and no Business B existence or content is returned. | TR-13/14, BE-AC-040 | PENDING allocation |

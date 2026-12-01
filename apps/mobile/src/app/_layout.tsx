@@ -31,12 +31,14 @@ function SessionStack() {
       <Stack.Protected guard={!account}>
         <Stack.Screen name="index" />
         <Stack.Screen name="login" />
+        <Stack.Screen name="forgot-password" />
         <Stack.Screen name="register" />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(account)}>
         <Stack.Screen name="home" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="edit-profile" />
+        <Stack.Screen name="verify-email" />
       </Stack.Protected>
     </Stack>
   );

@@ -3,7 +3,7 @@ const { once } = require('node:events');
 const { randomUUID, randomBytes } = require('node:crypto');
 const test = require('node:test');
 
-test('local signup persists each role, protects profile data, and rolls back stale selections', {
+test('local signup, protected profiles, login throttling and isolated email OTP work against the database', {
   skip: process.env.RUN_LOCAL_SIGNUP_INTEGRATION !== 'true',
 }, async (t) => {
   require('dotenv').config({ quiet: true });
@@ -11,7 +11,50 @@ test('local signup persists each role, protects profile data, and rolls back sta
   assert.equal(process.env.DB_PORT, '3307');
   assert.equal(process.env.DB_NAME, 'vault_ventures_mobile');
   const pool = require('../src/config/database');
-  const server = require('../src/app').listen(0, '127.0.0.1');
+  const app = require('express')();
+  const { participantAuth } = require('../src/modules/auth/auth.controller');
+  const { createEmailDelivery } = require('../src/modules/auth/email-delivery');
+  const { createEmailOtpHandlers } = require('../src/modules/auth/email-otp');
+  const { createPasswordRecoveryHandlers } = require('../src/modules/auth/password-recovery');
+  const { validatePasswordResetRequest } = require('../src/modules/auth/auth.validation');
+  const { errorHandler } = require('../src/middleware/error-handler');
+  const messages = [];
+  const recoveryMessages = [];
+  const recoveryDeliveryFailures = [];
+  const emailOtpKey = randomBytes(32);
+  const recoveryKey = randomBytes(32);
+  let failNextRecoveryDelivery = false;
+  const otp = createEmailOtpHandlers({
+    getPool: () => pool,
+    delivery: createEmailDelivery({ async send(message) { messages.push(message); } }),
+    key: emailOtpKey,
+  });
+  const passwordRecovery = createPasswordRecoveryHandlers({
+    getPool: () => pool,
+    delivery: createEmailDelivery({
+      async send(message) {
+        if (failNextRecoveryDelivery) {
+          failNextRecoveryDelivery = false;
+          throw new Error('Synthetic delivery failure');
+        }
+        recoveryMessages.push(message);
+      },
+    }),
+    key: recoveryKey,
+    reportDeliveryFailure: (requestId) => recoveryDeliveryFailures.push(requestId),
+  });
+  app.use(require('express').json());
+  app.use((req, res, next) => {
+    req.requestId = `req_${randomUUID()}`;
+    res.setHeader('X-Request-ID', req.requestId);
+    next();
+  });
+  app.post('/api/v1/test/email-verification-requests', participantAuth, otp.request);
+  app.post('/api/v1/test/email-verifications', participantAuth, otp.confirm);
+  app.post('/api/v1/test/password-reset-requests', validatePasswordResetRequest, passwordRecovery.request);
+  app.use(require('../src/app'));
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
@@ -24,7 +67,7 @@ test('local signup persists each role, protects profile data, and rolls back sta
       headers: { ...(input && { 'Content-Type': 'application/json' }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
       body: input && JSON.stringify(input),
     });
-    return { status: response.status, payload: await response.json() };
+    return { status: response.status, payload: await response.json(), retryAfter: response.headers.get('Retry-After') };
   }
 
   const resources = await request('/auth/signup-resources');
@@ -94,4 +137,178 @@ test('local signup persists each role, protects profile data, and rolls back sta
     assert.equal(stored.phone_verified_at, null);
     assert.equal(Number(stored.consents), 2);
   }
+
+  const unknownEmail = `unknown-${randomUUID()}@example.invalid`;
+  const wrongPassword = `Wrong9${randomBytes(16).toString('hex')}`;
+  const rejected = async (email) => request('/auth/login', { email, password: wrongPassword });
+  for (let i = 0; i < 4; i += 1) {
+    const known = await rejected(founder.email);
+    const unknown = await rejected(unknownEmail);
+    assert.equal(known.status, 401);
+    assert.equal(unknown.status, 401);
+    assert.deepEqual(known.payload.error, unknown.payload.error);
+  }
+  assert.equal((await rejected(unknownEmail)).status, 401);
+  const knownLimited = await rejected(founder.email);
+  const unknownLimited = await rejected(unknownEmail);
+  assert.equal(knownLimited.status, 429);
+  assert.equal(unknownLimited.status, 429);
+  assert.deepEqual(knownLimited.payload.error, unknownLimited.payload.error);
+
+  const login = await request('/auth/login', { email: investor.email, password });
+  const token = login.payload.data.accessToken;
+  const send = '/test/email-verification-requests';
+  const confirm = '/test/email-verifications';
+  assert.equal((await request(send, {})).status, 401);
+  assert.equal((await request('/auth/email-verification-requests', {}, token)).status, 503);
+  assert.equal(messages.length, 0);
+  const issued = await Promise.all([request(send, {}, token), request(send, {}, token)]);
+  assert.deepEqual(issued.map(({ status }) => status).sort(), [202, 429]);
+  assert.ok(Number(issued.find(({ status }) => status === 429).retryAfter) > 0);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].to, investor.email);
+  const first = messages[0].text.match(/\b\d{6}\b/)[0];
+  assert.deepEqual(issued.find(({ status }) => status === 202).payload.data, { expiresIn: 600, resendAfter: 60 });
+  const wrong = first === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i += 1) assert.equal((await request(confirm, { code: wrong }, token)).status, 400);
+  assert.equal((await request(confirm, { code: first }, token)).status, 429);
+  const [[account]] = await pool.execute('SELECT id, email_verified_at FROM accounts WHERE email = ?', [investor.email]);
+  assert.equal(account.email_verified_at, null);
+  await pool.execute('UPDATE participant_email_otp_events SET occurred_ms = occurred_ms - 61000 WHERE account_id = ? AND event_kind = ?', [account.id, 'delivery']);
+  assert.equal((await request(send, {}, token)).status, 202);
+  const latest = messages[1].text.match(/\b\d{6}\b/)[0];
+  assert.notEqual(first, latest);
+  assert.equal((await request(confirm, { code: first }, token)).status, 400);
+  const confirmation = await request(confirm, { code: latest }, token);
+  assert.equal(confirmation.status, 200);
+  assert.equal(confirmation.payload.data.emailVerified, true);
+  const [[remaining]] = await pool.execute('SELECT COUNT(*) AS total FROM participant_email_otps WHERE account_id = ?', [account.id]);
+  assert.equal(Number(remaining.total), 0);
+
+  const recoveryPath = '/test/password-reset-requests';
+  const recoveryRequest = (email) => request(recoveryPath, { email });
+  const unknownRecovery = await recoveryRequest(`unknown-${randomUUID()}@example.invalid`);
+  const knownRecovery = await recoveryRequest(professional.email);
+  assert.equal(unknownRecovery.status, 202);
+  assert.equal(knownRecovery.status, 202);
+  assert.deepEqual(knownRecovery.payload.data, unknownRecovery.payload.data);
+  assert.deepEqual(knownRecovery.payload.data, { expiresIn: 600, resendAfter: 60 });
+  assert.equal(recoveryMessages.length, 1);
+  assert.equal(recoveryMessages[0].to, professional.email);
+  const firstRecoveryCode = recoveryMessages[0].text.match(/\b\d{6}\b/)[0];
+  assert.match(recoveryMessages[0].text, /expires in 10 minutes/);
+  assert.equal(knownRecovery.payload.data.code, undefined);
+  assert.equal(knownRecovery.payload.data.token, undefined);
+  const [[recoveryAccount]] = await pool.execute(
+    'SELECT id, email_verified_at FROM accounts WHERE email = ?',
+    [professional.email],
+  );
+  const [[storedRecoveryCode]] = await pool.execute(
+    'SELECT email, nonce, code_mac, expires_ms, attempts FROM participant_password_reset_codes WHERE account_id = ?',
+    [recoveryAccount.id],
+  );
+  assert.equal(storedRecoveryCode.email, professional.email);
+  assert.equal(storedRecoveryCode.code_mac.length, 32);
+  assert.equal(Number(storedRecoveryCode.attempts), 0);
+  assert.ok(Number(storedRecoveryCode.expires_ms) > Date.now());
+  const { createHmac } = require('node:crypto');
+  const expectedRecoveryMac = createHmac('sha256', recoveryKey)
+    .update(JSON.stringify([
+      'password-recovery',
+      String(recoveryAccount.id),
+      professional.email,
+      storedRecoveryCode.nonce,
+      firstRecoveryCode,
+    ]))
+    .digest();
+  assert.deepEqual(storedRecoveryCode.code_mac, expectedRecoveryMac);
+  assert.equal(recoveryAccount.email_verified_at, null);
+  const wrongPurposeKeyMac = createHmac('sha256', emailOtpKey)
+    .update(JSON.stringify([
+      'password-recovery',
+      String(recoveryAccount.id),
+      professional.email,
+      storedRecoveryCode.nonce,
+      firstRecoveryCode,
+    ]))
+    .digest();
+  assert.notDeepEqual(wrongPurposeKeyMac, storedRecoveryCode.code_mac);
+
+  const suppressedRecovery = await recoveryRequest(professional.email);
+  assert.deepEqual(suppressedRecovery.payload.data, unknownRecovery.payload.data);
+  assert.equal(recoveryMessages.length, 1);
+  failNextRecoveryDelivery = true;
+  await pool.execute(
+    'UPDATE participant_password_recovery_events SET occurred_ms = occurred_ms - 61000 WHERE account_id = ? AND event_kind = ?',
+    [recoveryAccount.id, 'delivery'],
+  );
+  const failedDelivery = await recoveryRequest(professional.email);
+  assert.equal(failedDelivery.status, 202);
+  assert.deepEqual(failedDelivery.payload.data, unknownRecovery.payload.data);
+  assert.equal(recoveryDeliveryFailures.length, 1);
+  assert.match(recoveryDeliveryFailures[0], /^req_/);
+  assert.equal(recoveryMessages.length, 1);
+  await pool.execute(
+    'UPDATE participant_password_recovery_events SET occurred_ms = occurred_ms - 61000 WHERE account_id = ? AND event_kind = ?',
+    [recoveryAccount.id, 'delivery'],
+  );
+  assert.equal((await recoveryRequest(professional.email)).status, 202);
+  assert.equal(recoveryMessages.length, 2);
+  const latestRecoveryCode = recoveryMessages[1].text.match(/\b\d{6}\b/)[0];
+  assert.notEqual(latestRecoveryCode, firstRecoveryCode);
+  const [[rotatedRecoveryCode]] = await pool.execute(
+    'SELECT nonce, code_mac FROM participant_password_reset_codes WHERE account_id = ?',
+    [recoveryAccount.id],
+  );
+  assert.notEqual(rotatedRecoveryCode.nonce, storedRecoveryCode.nonce);
+  assert.notDeepEqual(rotatedRecoveryCode.code_mac, storedRecoveryCode.code_mac);
+
+  for (let count = 3; count < 5; count += 1) {
+    await pool.execute(
+      'UPDATE participant_password_recovery_events SET occurred_ms = occurred_ms - 61000 WHERE account_id = ? AND event_kind = ?',
+      [recoveryAccount.id, 'delivery'],
+    );
+    assert.equal((await recoveryRequest(professional.email)).status, 202);
+  }
+  const recoveryLimit = await recoveryRequest(professional.email);
+  assert.equal(recoveryLimit.status, unknownRecovery.status);
+  assert.deepEqual(recoveryLimit.payload.data, unknownRecovery.payload.data);
+  assert.equal(recoveryMessages.length, 4);
+  await pool.execute('UPDATE accounts SET status = ? WHERE id = ?', ['suspended', recoveryAccount.id]);
+  try {
+    const inactiveRecovery = await recoveryRequest(professional.email);
+    assert.equal(inactiveRecovery.status, unknownRecovery.status);
+    assert.deepEqual(inactiveRecovery.payload.data, unknownRecovery.payload.data);
+    assert.equal(recoveryMessages.length, 4);
+  } finally {
+    await pool.execute('UPDATE accounts SET status = ? WHERE id = ?', ['active', recoveryAccount.id]);
+  }
+  await pool.execute('DELETE FROM participant_password_reset_codes WHERE account_id = ?', [recoveryAccount.id]);
+  await pool.execute('DELETE FROM participant_password_recovery_events WHERE account_id = ?', [recoveryAccount.id]);
+  assert.equal((await request('/auth/password-resets', {
+    code: latestRecoveryCode,
+    password: 'NotImplemented9',
+  })).status, 404);
+
+  const me = await request('/auth/me', undefined, token);
+  assert.equal(me.payload.data.emailVerified, true);
+  assert.equal(me.payload.data.verificationTier, 0);
+
+  const proLogin = await request('/auth/login', { email: professional.email, password });
+  const proToken = proLogin.payload.data.accessToken;
+  const [[pro]] = await pool.execute('SELECT id FROM accounts WHERE email = ?', [professional.email]);
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await request(send, {}, proToken)).status, 202);
+    await pool.execute('UPDATE participant_email_otp_events SET occurred_ms = occurred_ms - 61000 WHERE account_id = ? AND event_kind = ?', [pro.id, 'delivery']);
+  }
+  assert.equal((await request(send, {}, proToken)).status, 429);
+  const proCode = messages.at(-1).text.match(/\b\d{6}\b/)[0];
+  await pool.execute('UPDATE participant_email_otps SET expires_ms = 0 WHERE account_id = ?', [pro.id]);
+  for (let i = 0; i < 10; i += 1) {
+    assert.equal((await request(confirm, { code: proCode }, proToken)).status, 400);
+  }
+  const confirmationLimit = await request(confirm, { code: proCode }, proToken);
+  assert.equal(confirmationLimit.status, 429);
+  assert.ok(Number(confirmationLimit.retryAfter) > 0);
+  assert.equal((await request('/auth/me', undefined, proToken)).payload.data.emailVerified, false);
 });

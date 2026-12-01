@@ -139,7 +139,7 @@ The Roadmap defines eleven gates. G-07 covers two decisions (DEC-034 and DEC-054
 | G-01 | DEC-046 | Role of the legacy platform and the new backend baseline | APPROVED (Option A) |
 | G-02 | DEC-022 | React Native / Expo stack details and criteria | NEEDS VERIFICATION |
 | G-03 | DEC-003 | JWT token model and mobile session design (REFRAMED after G-00) | PENDING |
-| G-04 | DEC-052 | Email-verification and password-reset completion on mobile (REFRAMED) | PENDING |
+| G-04 | DEC-052 | Email-verification and password-reset completion on mobile (REFRAMED) | APPROVED (Option C) |
 | G-05 | DEC-053 | Session lifetime, re-authentication and multi-device policy | PENDING |
 | G-06 | DEC-047 | Active-role persistence mechanism | PENDING |
 | G-07 | DEC-034, DEC-054 | Mobile release scope (G-07, part 1); Name of Mobile Release 1 relative to MPS 25.1 (G-07, part 2) | PENDING |
@@ -156,7 +156,7 @@ The Roadmap defines eleven gates. G-07 covers two decisions (DEC-034 and DEC-054
 | G-01 / DEC-046 | Approved (Option A). The new backend has its own repository and baseline; the legacy platform is read-only reference. | APPROVED |
 | G-02 / DEC-022 | Expo as the framework is approved in G-00. These details are not. | NEEDS VERIFICATION |
 | G-03 / DEC-003 | v2.1 options (cookie session, Sanctum token guard) are superseded in family by G-00. The original-specification conflict is NOT resolved here: see OD-08. Admin web authentication is a further dependency (OD-11). | PENDING |
-| G-04 / DEC-052 | v2.1's reason for B no longer holds. | PENDING |
+| G-04 / DEC-052 | In-app one-time codes selected for mobile email verification and password recovery. Live email delivery remains deferred. | APPROVED (Option C) |
 | G-05 / DEC-053 | No legacy configuration to inspect. Now also relevant to Web Admin sessions (OD-11). | PENDING |
 | G-06 / DEC-047 | Recommendation changed from v2.1. | PENDING |
 | G-07 (1 of 2) / DEC-034 | v2.1 justified A by legacy maturity; that reason is void but the smaller-scope argument is stronger. OD-03 now also requires a minimum Admin function in R1, which affects release scope. | PENDING |
@@ -293,7 +293,7 @@ OD-01 to OD-08 were raised by G-00. OD-09 to OD-12 were raised by the OD-03 appr
 
 - G-02 / DEC-022 - React Native / Expo stack details and criteria [NEEDS VERIFICATION]
 - G-03 / DEC-003 - JWT token model and mobile session design (REFRAMED after G-00) [PENDING]
-- G-04 / DEC-052 - Email-verification and password-reset completion on mobile (REFRAMED) [PENDING]
+- G-04 / DEC-052 - Email-verification and password-reset completion on mobile (REFRAMED) [APPROVED: Option C]
 - G-05 / DEC-053 - Session lifetime, re-authentication and multi-device policy [PENDING]
 - G-06 / DEC-047 - Active-role persistence mechanism [PENDING]
 - G-07 (1 of 2) / DEC-034 - Mobile release scope (G-07, part 1) [PENDING]
@@ -509,7 +509,7 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 | Field | Value |
 |---|---|
-| Status | **PENDING** |
+| Status | **APPROVED (Option C, 2026-11-30)** |
 | Approval tier | 2 |
 | Priority | P0 |
 | Affects | AUTH-004/006/016/017, DEP-007(a), AC-020/021 |
@@ -533,9 +533,9 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 **Dependencies:** Depends on G-00, G-03, OD-04 (email provider).
 
-**Recommendation (PROPOSAL, not approved):** Option C. This differs from v2.1 (which proposed B because legacy web routes existed). Your judgement needed.
+**Recommendation (historical proposal):** Option C. This differs from v2.1 (which proposed B because legacy web routes existed). The project owner selected and approved Option C on 2026-11-30; see the approval log.
 
-**Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
+**Owner decision:** Option C — in-app one-time codes for email verification and password recovery. Approved by the project owner on 2026-11-30 (Asia/Dhaka). Email delivery provider/activation remains deferred; the decision does not authorize SMTP or physical-device acceptance.
 
 ### G-05 / DEC-053 - Session lifetime, re-authentication and multi-device policy
 
@@ -733,6 +733,10 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 **Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
 
 ### G-10 / DEC-055 - Dependency owners, sequencing and development authorisation (EXPANDED)
+
+For compatible Participant migrations within the approved local scope, the standing authorization below supersedes the Step 3.6 per-batch shared migration review language.
+
+**Owner decision and joint review, 2026-11-29 (Participant local scope).** Alvi and Faiza agreed to Mobile-first development. Alvi owns Participant implementation and may run compatible, non-breaking forward-only Participant migrations on his local development database without per-batch joint review. Faiza synchronizes published changes and adapts Admin against the same canonical schema and migration history. Breaking shared changes still require joint review. Applied migrations and checksums remain immutable. The owner specifically authorized the six Participant Profile migrations at checkpoint `2f0402f73a8ec053b9470052984e681eb2fe3603`, including explicit demo catalog opt-in, for `127.0.0.1:3307/vault_ventures_mobile` on MariaDB 10.4.32. This scoped approval leaves wider G-10 / DEC-055 and unrelated decisions pending.
 
 | Field | Value |
 |---|---|
@@ -2398,6 +2402,14 @@ All cards in this section have **Status: PENDING**. Their recommendations are pr
 | DEC-002, 021, 023, 024, 032, 033, 036, 037 | Reserved | No content in the sources; not decisions. |
 
 ## 19. Approval log
+
+**Phase 01 Step 01.4 authorization and G-04 / DEC-052 decision (2026-11-30, Asia/Dhaka).** The owner authorized progression to Forgot Password and selected Option C: an emailed one-time code entered in the mobile app for both email verification and password recovery. For password recovery, reuse the approved Step 01.3 limits: six-digit code, ten-minute lifetime, 60-second resend cooldown, five deliveries and ten confirmation attempts per account per rolling hour, and five confirmation attempts per code. Keep recovery credentials and quota records separate from Email Verification credentials. This approval covers recovery request issuance only in Step 01.4; code confirmation and password change remain Step 01.5. Live email and physical-device acceptance remain deferred.
+
+**Phase 01 Step 01.3 authenticated Email OTP preparation (2026-11-30, Asia/Dhaka).** The owner approved six-digit OTPs with a ten-minute lifetime, a 60-second resend cooldown, five delivery requests and ten confirmation attempts per account per rolling hour, and five confirmation attempts per OTP. Use keyed hashing, invalidate the previous OTP on resend, consume a successful OTP atomically with the email verification timestamp, and return Retry-After for throttling. This scoped G-04 / DEC-052 approval covers Email OTP preparation only. Live delivery remains deferred and the Password Recovery completion contract remains pending.
+
+**Phase 01 Step 01.3 email delivery deferral (2026-11-30, Asia/Dhaka).** The owner requested preparation for Email OTP Verification with isolated test delivery and deferred live email delivery configuration and testing. Keep live delivery disabled, preserve Tier 0 and existing permitted unverified-user workflows, and require successful verification before setting the email verification timestamp. This direction does not approve SMTP provider selection, Password Recovery, or the unresolved OTP API and policy parameters under G-04 / DEC-052.
+
+**Phase 01 Step 01.2 Participant Sign In throttling (2026-11-29, Asia/Dhaka).** The owner approved 5 attempts per normalized email and client IP and 30 attempts across emails per client IP, each in a 60-second window. Enforce before credential checking and return generic HTTP 429 with Retry-After. Counters expire without changing account status. This approval applies only to Participant Sign In.
 
 **Phase 01 Step 01.1 acceptance (2026-11-29, Asia/Dhaka).** The owner reported completing physical testing and accepted Sign Up & Role Selection. Phase 01 Step 01.2 Sign In was assigned separately.
 
