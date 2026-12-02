@@ -153,12 +153,30 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
       assert.equal(fields.occupation, input.details.occupation);
       assert.equal(fields.signupIndustry, catalogs.industry[0].label);
       assert.equal(fields.relevantExperience, input.details.experience);
+      assert.equal(fields.primaryIndustryCode, input.details.industry);
+      assert.equal((await update({ primaryIndustryCode: 'unknown_fixture_industry', relevantExperience: 'Must roll back' })).status, 400);
+      assert.equal((await update({ relevantExperience: 'x'.repeat(2001) })).status, 400);
+      const { payload: unchanged } = await request('/me/profile', undefined, token);
+      assert.equal(unchanged.data.profileFields.relevantExperience, input.details.experience);
+      assert.equal((await update({ primaryIndustryCode: null, relevantExperience: ' Updated founder background ' })).status, 200);
+      const { payload: cleared } = await request('/me/profile', undefined, token);
+      assert.equal(cleared.data.profileFields.primaryIndustryCode, null);
+      assert.equal(cleared.data.profileFields.relevantExperience, 'Updated founder background');
+      const alternativeIndustry = catalogs.industry.find(({ code }) => code !== input.details.industry) ?? catalogs.industry[0];
+      assert.equal((await update({ primaryIndustryCode: alternativeIndustry.code })).status, 200);
+      const { payload: saved } = await request('/me/profile', undefined, token);
+      assert.equal(saved.data.profileFields.primaryIndustryCode, alternativeIndustry.code);
+      assert.equal(saved.data.profileFields.signupIndustry, alternativeIndustry.label);
+      assert.deepEqual(saved.data.profileFields.experiences, fields.experiences);
+      assert.equal((await update({ primaryIndustryCode: input.details.industry, relevantExperience: fields.relevantExperience })).status, 200);
     } else if (input === investor) {
+      assert.equal((await update({ primaryIndustryCode: null, relevantExperience: 'Founder only' })).status, 400);
       assert.equal(fields.minAmount, input.details.minAmount);
       assert.equal(fields.maxAmount, input.details.maxAmount);
       assert.equal(fields.stagePreference, input.details.stage);
       assert.deepEqual(fields.industries, input.details.industries);
     } else {
+      assert.equal((await update({ primaryIndustryCode: null, relevantExperience: 'Founder only' })).status, 400);
       assert.equal(fields.professionalTitle, input.details.title);
       assert.equal(fields.experienceLevel, input.details.level);
       assert.deepEqual(fields.primarySkills, [catalogs.skill[0].label]);

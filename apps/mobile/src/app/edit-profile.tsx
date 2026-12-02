@@ -54,6 +54,7 @@ export default function EditProfileScreen() {
       setForm({
         displayName: f.displayName ?? '', bio: f.bio ?? '', headline: f.headline ?? '',
         location: f.location ?? '', investorType: f.investorType ?? '',
+        primaryIndustryCode: f.primaryIndustryCode ?? '', relevantExperience: f.relevantExperience ?? '',
         availableAmount: f.availableAmount ?? '', minAmount: f.minAmount ?? '', maxAmount: f.maxAmount ?? '',
         locationPreference: f.locationPreference ?? '', involvementLevel: f.involvementLevel ?? '',
         availabilityHoursPerWeek: f.availabilityHoursPerWeek?.toString() ?? '',
@@ -194,7 +195,13 @@ export default function EditProfileScreen() {
         ? { industryCode: nullable(item.industryCode) }
         : { organisation: nullable(item.organisation) }),
     }));
-    if (profile.roleCode === 'founder') fields.experiences = experiences;
+    if (profile.roleCode === 'founder') {
+      fields.experiences = experiences;
+      const industry = nullable(form.primaryIndustryCode);
+      const background = nullable(form.relevantExperience);
+      if (industry !== (profile.profileFields.primaryIndustryCode ?? null)) fields.primaryIndustryCode = industry;
+      if (background !== (profile.profileFields.relevantExperience ?? null)) fields.relevantExperience = background;
+    }
     if (profile.roleCode === 'investor') Object.assign(fields, { investorType: nullable(form.investorType), availableAmount: nullable(form.availableAmount), minAmount: nullable(form.minAmount), maxAmount: nullable(form.maxAmount), locationPreference: nullable(form.locationPreference), involvementLevel: nullable(form.involvementLevel) });
     if (profile.roleCode === 'professional') Object.assign(fields, { availabilityHoursPerWeek: form.availabilityHoursPerWeek ? Number(form.availabilityHoursPerWeek) : null, availableFrom: nullable(form.availableFrom), compensationType: nullable(form.compensationType), compensationMin: nullable(form.compensationMin), compensationMax: nullable(form.compensationMax), equityPct: nullable(form.equityPct), experiences });
     }
@@ -215,11 +222,13 @@ export default function EditProfileScreen() {
     </View>
   </AuthShell>;
 
-  return <AuthShell compact title={personalOnly ? 'Personal information' : 'Edit profile'} subtitle={personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
+  const founderOnly = section === 'founder' && roleCode === 'founder';
+  return <AuthShell compact title={founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'} subtitle={founderOnly ? 'Update your industry and professional experience.' : personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
     {loading ? <ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /> : null}
     {error ? <Notice tone="error" title={profile ? 'Changes could not be saved' : 'Profile unavailable'} message={error} /> : null}
     {!loading && !profile && error ? <Button label="Try again" variant="secondary" onPress={() => void loadProfile()} /> : null}
     {!loading && profile ? <View style={styles.form}>
+      {!founderOnly ? <>
       {!personalOnly ? <>
         <ProfilePhoto key={accountId ?? 'no-account'} editable />
         <ProfilePhoto key={`cover-${accountId ?? 'no-account'}`} kind="cover" editable />
@@ -229,6 +238,7 @@ export default function EditProfileScreen() {
       <FormField label="Location" editable={!saving} value={form.location} error={fieldErrors.location} onChangeText={(v) => set('location', v)} />
       <FormField label="About" editable={!saving} value={form.bio} error={fieldErrors.bio} onChangeText={(v) => set('bio', v)} multiline numberOfLines={4} />
       <Button label="Save personal details" loading={saving && personalOnly} disabled={saving || !personalDirty} onPress={() => void save('personal')} />
+      </> : null}
       {!personalOnly ? <>
       {profile.roleCode === 'investor' ? <>
         <Choice label="Investor type" disabled={saving} error={fieldErrors.investorType} value={form.investorType} options={[['large', 'Large'], ['small_micro', 'Small / Micro']]} onChange={(v) => set('investorType', v)} />
@@ -278,6 +288,20 @@ export default function EditProfileScreen() {
             }} />;
         })}
       </> : null}
+      {profile.roleCode === 'founder' ? <>
+        {!founderOnly ? <Text accessibilityRole="header" style={styles.section}>Founder background</Text> : null}
+        {catalogs?.industry ? <Choice label="Primary industry" disabled={saving} error={fieldErrors.primaryIndustryCode}
+          value={form.primaryIndustryCode} options={[
+            ['', 'No industry selected'],
+            ...(profile.profileFields.primaryIndustryCode && !catalogs.industry.some(({ code }) => code === profile.profileFields.primaryIndustryCode)
+              ? [[profile.profileFields.primaryIndustryCode, profile.profileFields.signupIndustry ?? profile.profileFields.primaryIndustryCode] as [string, string]] : []),
+            ...catalogs.industry.map(({ code, label }): [string, string] => [code, label]),
+          ]} onChange={(value) => set('primaryIndustryCode', value)} />
+          : catalogLoading ? <ActivityIndicator accessibilityLabel="Loading industries" color={colors.evergreen} /> : null}
+        <FormField label="Relevant experience" editable={!saving} multiline numberOfLines={4}
+          value={form.relevantExperience} error={fieldErrors.relevantExperience}
+          onChangeText={(value) => set('relevantExperience', value)} />
+      </> : null}
       {profile.roleCode !== 'investor' ? <>
         <Text style={styles.section}>Structured experience</Text>
         {fieldErrors.experiences ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{fieldErrors.experiences}</Text> : null}
@@ -305,11 +329,11 @@ export default function EditProfileScreen() {
         }} variant="secondary" />
       </> : null}
       {catalogError ? <Notice tone="error" title="Reference lists unavailable" message={catalogError} /> : null}
-      <Button label="Save role details" disabled={saving || !roleDirty} onPress={() => void save('role')} />
+      <Button label={founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && founderOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />
       </> : null}
       {savedSection ? <Text accessibilityLiveRegion="polite">{savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
     </View> : null}
-    <Button label="Back to profile" disabled={saving} onPress={() => personalOnly && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
+    <Button label="Back to profile" disabled={saving} onPress={() => (personalOnly || founderOnly) && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
   </AuthShell>;
 }
 

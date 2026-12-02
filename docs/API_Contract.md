@@ -117,6 +117,8 @@ The owner-only profile response includes `profileFields.phoneVerified` when sign
 
 Step 02.2 Profile GET and PATCH expose `headline` for the active role and `location` for the account. Founder headline maps to signup occupation and Skilled Professional headline maps to signup title. Investor headline is optional and independent of investor category and location preference. PATCH accepts up to 120 characters for headline and 160 for location after trimming. Null or blank clears the field.
 
+Step 02.3 Founder Profile exposes `primaryIndustryCode` and the existing `signupIndustry` label from the same catalog reference used at signup. Founder PATCH accepts an active industry code or null to clear the selection, and `relevantExperience` up to 2,000 characters after trimming. Both values are scoped to the active Founder membership. Structured prior experience retains its existing contract.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.

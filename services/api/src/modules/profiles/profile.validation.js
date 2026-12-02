@@ -4,7 +4,7 @@ const { normalizeSelections } = require('./profile.catalog');
 const PERSONAL_FIELDS = ['displayName', 'bio', 'headline', 'location'];
 const COMMON = new Set([...PERSONAL_FIELDS, 'experiences']);
 const ROLE_FIELDS = {
-  founder: COMMON,
+  founder: new Set([...COMMON, 'primaryIndustryCode', 'relevantExperience']),
   investor: new Set([
     ...PERSONAL_FIELDS, 'investorType', 'availableAmount', 'minAmount',
     'maxAmount', 'locationPreference', 'involvementLevel',
@@ -95,6 +95,8 @@ function validateProfileInput(role, body) {
   optionalText(body.bio, 'bio', fields, 5000);
   optionalText(body.headline, 'headline', fields, 120);
   optionalText(body.location, 'location', fields, 160);
+  optionalText(body.primaryIndustryCode, 'primaryIndustryCode', fields, 120);
+  optionalText(body.relevantExperience, 'relevantExperience', fields, 2000);
   if (typeof body.displayName === 'string' && !body.displayName.trim()) fields.push(fieldError('displayName', 'Display name cannot be empty.'));
   if (role === 'founder') experiences(body.experiences, false, fields);
   if (role === 'investor') {

@@ -105,11 +105,15 @@ class MySqlProfileRepository {
       selections.phone = accountRows[0]?.phone_e164 ?? null;
       selections.phoneVerified = Boolean(selections.phone && accountRows[0]?.phone_verified_at);
       selections.location = accountRows[0]?.location ?? null;
-      if (role === 'founder') selections.occupation = profile?.current_occupation ?? null;
+      if (role === 'founder') {
+        selections.occupation = profile?.current_occupation ?? null;
+        selections.relevantExperience = profile?.relevant_experience ?? null;
+        selections.primaryIndustryCode = null;
+      }
       if (role === 'professional') selections.professionalTitle = profile?.professional_title ?? null;
       if (role === 'founder' && profile?.signup_industry_id) {
-        const [[industry]] = await this.pool.execute('SELECT label FROM reference_list_entries WHERE id = ?', [profile.signup_industry_id]);
-        Object.assign(selections, { signupIndustry: industry?.label, relevantExperience: profile.relevant_experience });
+        const [[industry]] = await this.pool.execute('SELECT value_code, label FROM reference_list_entries WHERE id = ?', [profile.signup_industry_id]);
+        Object.assign(selections, { signupIndustry: industry?.label, primaryIndustryCode: industry?.value_code ?? null });
       }
       if (role === 'professional' && profile) {
         const [skills] = await this.pool.execute('SELECT e.label FROM professional_primary_skills s JOIN reference_list_entries e ON e.id = s.skill_entry_id WHERE s.professional_profile_id = ? ORDER BY e.sort_order, e.id', [profile.id]);
@@ -136,7 +140,9 @@ class MySqlProfileRepository {
       if (Object.hasOwn(input, 'displayName')) await connection.execute('UPDATE accounts SET display_name = ? WHERE id = ?', [input.displayName?.trim() || null, accountDbId]);
       const writesLocation = Object.hasOwn(input, 'location');
       const writesHeadline = Object.hasOwn(input, 'headline');
-      if (writesLocation || writesHeadline) {
+      const writesFounderBackground = role === 'founder' &&
+        (Object.hasOwn(input, 'primaryIndustryCode') || Object.hasOwn(input, 'relevantExperience'));
+      if (writesLocation || writesHeadline || writesFounderBackground) {
         const versions = [];
         if (writesLocation || role !== 'investor') versions.push(SIGNUP_PROFILE_MIGRATION);
         if (writesHeadline && role === 'investor') versions.push(INVESTOR_HEADLINE_MIGRATION);
@@ -151,6 +157,14 @@ class MySqlProfileRepository {
         await connection.execute(`INSERT INTO founder_profiles (account_role_id, bio) VALUES (?, ?)
           ON DUPLICATE KEY UPDATE bio = IF(?, VALUES(bio), bio)`, [accountRoleId, input.bio?.trim() || null, Object.hasOwn(input, 'bio')]);
         [[{ id: profileId }]] = await connection.execute('SELECT id FROM founder_profiles WHERE account_role_id = ?', [accountRoleId]);
+        if (Object.hasOwn(input, 'primaryIndustryCode')) {
+          const code = input.primaryIndustryCode?.trim();
+          const industryId = code ? await entryId(connection, 'industry', code, 'primaryIndustryCode') : null;
+          await connection.execute('UPDATE founder_profiles SET signup_industry_id = ? WHERE id = ?', [industryId, profileId]);
+        }
+        if (Object.hasOwn(input, 'relevantExperience')) {
+          await connection.execute('UPDATE founder_profiles SET relevant_experience = ? WHERE id = ?', [input.relevantExperience?.trim() || null, profileId]);
+        }
         if (Object.hasOwn(input, 'experiences')) {
           await saveExperiences(connection, role, profileId, input.experiences);
         }

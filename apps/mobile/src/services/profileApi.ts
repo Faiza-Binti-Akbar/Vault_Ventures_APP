@@ -7,7 +7,8 @@ export type ProfileFields = {
   location?: string | null;
   occupation?: string;
   signupIndustry?: string;
-  relevantExperience?: string;
+  primaryIndustryCode?: string | null;
+  relevantExperience?: string | null;
   professionalTitle?: string;
   experienceLevel?: string;
   primarySkills?: string[];

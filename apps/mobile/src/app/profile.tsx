@@ -147,8 +147,6 @@ export default function ProfileScreen() {
       <Section title="About">
         <Text style={fields?.bio ? styles.bio : styles.empty}>{fields?.bio || 'No bio added yet.'}</Text>
         <View>
-          <Detail label="Industry" value={fields?.signupIndustry} />
-          <Detail label="Experience" value={fields?.relevantExperience} />
           <Detail label="Experience level" value={fields?.experienceLevel ? readable(fields.experienceLevel) : null} />
           <Detail label="Primary skills" value={fields?.primarySkills?.join(', ')} />
         </View>
@@ -156,6 +154,15 @@ export default function ProfileScreen() {
           <Text style={styles.backText}>Edit personal information</Text>
         </Pressable>
       </Section>
+      {profile.roleCode === 'founder' ? <Section title="Founder background">
+        {fields?.signupIndustry ? <Detail label="Primary industry" value={fields.signupIndustry} /> : null}
+        <Text style={fields?.relevantExperience ? styles.bio : styles.empty}>
+          {fields?.relevantExperience || 'No founder experience summary added yet.'}
+        </Text>
+        <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'founder' } })}>
+          <Text style={styles.backText}>Edit founder background</Text>
+        </Pressable>
+      </Section> : null}
       <Section title="Account contact">
         <View style={styles.contact}>
           <Detail label="Email" value={account?.email || 'Unavailable'} />

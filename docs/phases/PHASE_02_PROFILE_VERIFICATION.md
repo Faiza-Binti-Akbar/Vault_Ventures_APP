@@ -202,3 +202,12 @@ The owner authorized progression to Step 02.3. Step 02.2 added personal editing 
 
 - [ ] On a physical device, edit and save each personal field, return to Profile and confirm the saved values after relaunch.
 - [ ] Verify discard handling, keyboard navigation, large text and screen-reader announcement of validation and save feedback.
+
+### Step 02.3 Founder Profile
+
+Founder occupation uses the existing headline editor. The Founder background editor updates the signup industry reference and relevant-experience summary on the active Founder membership. The About bio and existing structured experience remain available. Venture details belong to Business Management, and the Experience, Projects and Portfolio expansion remains scheduled for Step 02.6.
+
+- [ ] On a physical device, open Founder background from Profile, change or clear the industry, edit the summary, save and verify after relaunch.
+- [ ] Check discard, catalog load failure, large text and screen-reader behavior. Switch roles and confirm Founder background stays on the Founder profile.
+
+The owner authorized progression from Step 02.3 to Step 02.4. The physical-device checks above remain pending.
