@@ -10,7 +10,10 @@ function valid(role, fields) {
   }
 }
 const experience = (role, fields) => Array.isArray(fields.experiences) && fields.experiences.length > 0
-  && valid(role, { experiences: fields.experiences });
+  && valid(role, { experiences: fields.experiences.map(({ roleTitle, durationMonths, industryCode, organisation }) => ({
+    roleTitle, durationMonths,
+    ...(role === 'founder' ? { industryCode } : { organisation }),
+  })) });
 
 function demoCompletion(role, fields) {
   const { displayName, bio } = fields;
@@ -43,8 +46,17 @@ function demoCompletion(role, fields) {
         (compensationType === 'salary' || (present(equityPct) && valid(role, { equityPct })))],
     );
   }
-  const missing = checks.filter(([, complete]) => !complete).map(([label]) => label);
-  return { calculationStatus: 'demo', percentage: Math.round((checks.length - missing.length) * 100 / checks.length), missing };
+  const actions = checks.flatMap(([label, complete], index) => {
+    if (complete) return [];
+    const section = index < 2 ? 'personal' : role !== 'investor' && index === 2 ? 'experience' : role;
+    return [{ label, section }];
+  });
+  return {
+    calculationStatus: 'demo',
+    percentage: Math.round((checks.length - actions.length) * 100 / checks.length),
+    missing: actions.map(({ label }) => label),
+    actions,
+  };
 }
 
 module.exports = { demoCompletion };

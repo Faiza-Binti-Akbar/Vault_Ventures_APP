@@ -243,11 +243,25 @@ export default function ProfileScreen() {
         </View>
       </Section>
       {completion?.calculationStatus === 'demo' ? <Section title={`Profile completion · ${completion.percentage}%`}>
+        <Text style={styles.muted}>Demo checklist based on saved profile details.</Text>
         <View style={styles.progressTrack} accessible accessibilityRole="progressbar" accessibilityLabel="Profile completion" accessibilityValue={{ min: 0, max: 100, now: completion.percentage }}>
           <View style={[styles.progressFill, { width: `${completion.percentage}%` }]} />
         </View>
-        {completion.missing.map((item) => <Text key={item} style={styles.muted}>{item}</Text>)}
+        {completion.missing.length === 0 ? <Text style={styles.muted}>All demo checklist items are complete.</Text> : null}
+        {completion.actions ? completion.actions.map(({ label, section }) => (
+          <Pressable key={label} accessibilityRole="button" accessibilityState={{ disabled: changingRole }} disabled={changingRole}
+            style={styles.checklistAction} onPress={() => router.push({ pathname: '/edit-profile', params: { section } })}>
+            <Text style={styles.checklistLabel}>{label}</Text>
+            <Text accessible={false} style={styles.backText}>›</Text>
+          </Pressable>
+        )) : completion.missing.length ? <>
+          {completion.missing.map((item) => <Text key={item} style={styles.muted}>{item}</Text>)}
+          <Button label="Edit profile details" variant="ghost" disabled={changingRole} onPress={() => router.push('/edit-profile')} />
+        </> : null}
       </Section> : <Section title="Profile completion"><Text style={styles.muted}>Profile completion is currently unavailable.</Text></Section>}
+      <Section title="Profile privacy">
+        <Text style={styles.muted}>Only you can view this profile in the participant app, including your contact details, experience and projects.</Text>
+      </Section>
 
       {profile.roleCode === 'investor' ? <Section title="Investment preferences">
         <View>
@@ -343,6 +357,8 @@ const styles = StyleSheet.create({
   contact: { gap: 4 },
   detailProject: { gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 12 },
   roleConfirmation: { gap: 8, padding: 14, backgroundColor: colors.mint, borderRadius: radius.small },
+  checklistAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  checklistLabel: { flex: 1, color: colors.evergreen, fontSize: 14, fontWeight: '700' },
   identity: { paddingHorizontal: 20, paddingTop: 8 },
   name: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }, headline: { color: colors.ink, fontSize: 15, fontWeight: '600', marginTop: 4 }, location: { color: colors.inkMuted, fontSize: 14, marginTop: 7 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 }, badge: { backgroundColor: colors.cream, borderRadius: radius.pill, color: colors.ink, fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 6 }, activeBadge: { backgroundColor: colors.evergreen, color: colors.white },

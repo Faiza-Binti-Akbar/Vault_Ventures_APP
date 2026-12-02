@@ -17,6 +17,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   const mediaDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-profile-media-'));
   process.env.PROFILE_PHOTO_DIRECTORY = mediaDirectory;
   process.env.PROFILE_ROLES_DEMO_ENABLED = 'true';
+  process.env.PROFILE_COMPLETION_DEMO_ENABLED = 'true';
   t.after(async () => {
     for (const name of await fs.readdir(mediaDirectory)) {
       assert.match(name, /^[a-f0-9]{64}$/);
@@ -128,6 +129,9 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
     assert.equal(profile.status, 200);
     assert.equal(profile.payload.data.roleCode, input.roles[0]);
     const fields = profile.payload.data.profileFields;
+    const initialCompletion = profile.payload.data.completeness;
+    assert.equal(initialCompletion.calculationStatus, 'demo');
+    assert.ok(initialCompletion.actions.some(({ label, section }) => label === 'Write a biography' && section === 'personal'));
     assert.equal(fields.displayName, input.details.name);
     assert.equal(fields.phone, input.details.phone);
     assert.equal(fields.phoneVerified, false);
@@ -224,6 +228,11 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
     assert.equal(readback.data.profileFields.phone, input.details.phone);
     assert.equal(readback.data.profileFields.phoneVerified, false);
     assert.equal((await update({ displayName: input.details.name, bio: fields.bio, headline: fields.headline, location: fields.location })).status, 200);
+    const restoredCompletion = await request('/me/profile', undefined, token);
+    const afterRemoval = restoredCompletion.payload.data.completeness;
+    assert.ok(afterRemoval.percentage < readback.data.completeness.percentage);
+    assert.deepEqual(afterRemoval.actions.filter(({ section }) => section !== 'personal'), readback.data.completeness.actions);
+    assert.ok(afterRemoval.actions.some(({ label }) => label === 'Write a biography'));
     if (input === founder) {
       assert.equal(fields.occupation, input.details.occupation);
       assert.equal(fields.signupIndustry, catalogs.industry[0].label);

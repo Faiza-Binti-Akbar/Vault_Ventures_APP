@@ -125,6 +125,8 @@ Step 02.6 expands Founder and Skilled Professional `experiences` with `organisat
 
 Step 02.7 uses the existing scoped demo role contract. `POST /me/roles` accepts only `roleCode`, initializes the new role profile transactionally, and leaves the previous role active. Duplicate enrollment returns 409. `PUT /me/active-role` accepts only `roleCode`, rejects unheld memberships, and persists the account selection. Profile PATCH sends `X-Profile-Role` to reject a stale editor after a switch. Role removal is outside the demo scope.
 
+Step 02.8 adds `completeness.actions` in demo mode. Each item includes the existing missing-item label and an editor section (`personal`, `experience`, `investor` or `professional`). Existing percentage and missing labels remain compatible. Profile and media remain owner-only. No visibility or notification preference write contract is enabled.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.

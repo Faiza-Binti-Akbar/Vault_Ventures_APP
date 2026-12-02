@@ -46,7 +46,8 @@ export type ParticipantProfile = {
   profileFields: ProfileFields;
   completeness:
     | { calculationStatus: 'pending_definition'; percentage: null }
-    | { calculationStatus: 'demo'; percentage: number; missing: string[] };
+    | { calculationStatus: 'demo'; percentage: number; missing: string[];
+        actions?: { label: string; section: 'personal' | 'experience' | 'investor' | 'professional' }[] };
 };
 type AuthFetch = (path: string, init?: RequestInit) => Promise<Response>;
 

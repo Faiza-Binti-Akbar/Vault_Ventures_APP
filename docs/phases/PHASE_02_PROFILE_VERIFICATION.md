@@ -253,3 +253,14 @@ The scoped demo approval under DEC-005 and G-06 / DEC-047 supports adding and sw
 - [ ] Check failed updates, refresh, rapid taps, accessibility feedback and returning to Profile while a switch is in flight.
 
 The owner authorized progression from Step 02.7 to Step 02.8. Outstanding physical-device checks and unresolved decisions remain pending.
+
+### Step 02.8 Profile Completion, Privacy and Preferences
+
+Demo completion remains opt-in and computed from saved information for the active role. Missing-item actions lead to existing editors. New experience metadata and professional projects do not change the approved checklist. Verification, readiness and matching remain separate.
+
+The participant Profile and media stay owner-only under the scoped decision. PRO-007 / BE-USR-009 require a future field allowlist and disclosure conditions before other-participant views can be implemented. Contact and profile preference semantics are unspecified. Notification settings are conditional on DEC-009. No visibility toggles or duplicate preference storage are introduced.
+
+- [ ] On a physical device, open checklist items in all roles, save and clear values, return to Profile, and check score and rows after switching roles and signing in again.
+- [ ] Verify large text, keyboard and screen-reader navigation, and confirm another account sees only its own Profile and media.
+
+The owner authorized progression from Step 02.8 to Step 02.9. Outstanding physical-device checks and unresolved decisions remain pending.

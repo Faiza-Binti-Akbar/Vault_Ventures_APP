@@ -4,12 +4,27 @@ const { ProfileService } = require('../src/modules/profiles/profile.service');
 const { MySqlProfileRepository } = require('../src/modules/profiles/profile.repository.mysql');
 const { demoCompletion } = require('../src/modules/profiles/profile.completion');
 
+test('demo checklist routes saved-data gaps without counting portfolio or verification', () => {
+  for (const role of ['founder', 'investor', 'professional']) {
+    const initial = demoCompletion(role, {});
+    assert.equal(initial.percentage, 0);
+    assert.deepEqual(initial.actions.map(({ label }) => label), initial.missing);
+    assert.deepEqual(initial.actions.slice(0, 2).map(({ section }) => section), ['personal', 'personal']);
+    assert.equal(initial.actions[2].section, role === 'investor' ? 'investor' : 'experience');
+    const saved = demoCompletion(role, { displayName: 'Saved participant', bio: 'Saved biography' });
+    assert.ok(saved.percentage > initial.percentage);
+    assert.ok(saved.actions.every(({ section }) => section !== 'personal'));
+    assert.deepEqual(demoCompletion(role, { projects: [{ title: 'Ignored' }], verificationTier: 2 }), initial);
+  }
+});
+
 test('demo completion recalculates after save and ignores profile photo and verification', async () => {
   const service = new ProfileService(new MemoryProfileRepository('founder'), { demoCompletionEnabled: true });
   assert.equal((await service.get(10)).completeness.percentage, 0);
   const updated = await service.update(10, { displayName: 'Founder', bio: 'Background' });
   assert.deepEqual(updated.completeness, {
     calculationStatus: 'demo', percentage: 67, missing: ['Add structured experience'],
+    actions: [{ label: 'Add structured experience', section: 'experience' }],
   });
   const complete = await service.update(10, { experiences: [{ roleTitle: 'Engineer', industryCode: 'technology' }] });
   assert.equal(complete.completeness.percentage, 100);
