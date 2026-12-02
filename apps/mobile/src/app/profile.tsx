@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
@@ -11,11 +11,16 @@ import { colors, radius } from '../theme';
 
 const participantRoles = ['founder', 'investor', 'professional'] as const;
 const roleLabel = (role: ParticipantProfile['roleCode']) => role === 'professional' ? 'Skilled Professional' : role === 'founder' ? 'Founder' : 'Investor';
+const roleSummary = {
+  founder: 'Build your founder profile and describe your background.',
+  investor: 'Set your investment budget and preferences.',
+  professional: 'Share your skills, availability and work.',
+};
 const readable = (code: string) => code.split('_').map((part) => part.length <= 3 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1)).join(' ');
 const money = (value?: string | null) => value ? `৳${Number(value).toLocaleString('en-BD', { maximumFractionDigits: 2 })}` : 'Not set';
 
-function Action({ label, primary, expanded, onPress }: { label: string; primary?: boolean; expanded?: boolean; onPress(): void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={onPress} style={({ pressed }) => [styles.action, primary && styles.primaryAction, pressed && styles.pressed]}>
+function Action({ label, primary, expanded, disabled, onPress }: { label: string; primary?: boolean; expanded?: boolean; disabled?: boolean; onPress(): void }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, primary && styles.primaryAction, disabled && styles.pressed, pressed && styles.pressed]}>
     <Text style={[styles.actionLabel, primary && styles.primaryLabel]}>{label}</Text>
   </Pressable>;
 }
@@ -36,6 +41,10 @@ export default function ProfileScreen() {
   const [rolesUnavailable, setRolesUnavailable] = useState(false);
   const [canManage, setCanManage] = useState(false);
   const [changingRole, setChangingRole] = useState(false);
+  const roleRequest = useRef<Promise<void> | null>(null);
+  const focusScope = useRef(0);
+  const [enrollmentChoice, setEnrollmentChoice] = useState<ParticipantProfile['roleCode']>();
+  const [roleFeedback, setRoleFeedback] = useState('');
   const [roleError, setRoleError] = useState('');
   const [reload, setReload] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -44,41 +53,66 @@ export default function ProfileScreen() {
   const accountId = account?.accountId;
 
   useFocusEffect(useCallback(() => {
+    focusScope.current += 1;
+    setReload((value) => value + 1);
     setFocused(true); setRoles(undefined); setRolesUnavailable(false); setCanManage(false);
     setLoading(true); setError(''); setProfile(undefined); setRoleError('');
+    setChangingRole(false); setEnrollmentChoice(undefined); setRoleFeedback('');
     setProjectLinkError(false);
     if (!accountId) { setError('Sign in to view your profile.'); setLoading(false); }
-    return () => setFocused(false);
+    return () => { focusScope.current += 1; setFocused(false); };
   }, [accountId]));
 
   useEffect(() => {
     if (!focused) return;
     let active = true;
-    void getHeldRoles(authenticatedFetch).then(({ roles: held, canManage: enabled }) => {
+    void (async () => {
+      await roleRequest.current?.catch(() => undefined);
       if (!active) return;
-      setRolesUnavailable(false); setRoles(held); setCanManage(enabled);
-      if (accountId) syncParticipantRoles(accountId, held);
-    }).catch(() => { if (active) setRolesUnavailable(true); });
+      try {
+        const { roles: held, canManage: enabled } = await getHeldRoles(authenticatedFetch);
+        if (!active) return;
+        setRolesUnavailable(false); setRoles(held); setCanManage(enabled);
+        if (accountId) syncParticipantRoles(accountId, held);
+      } catch { if (active) setRolesUnavailable(true); }
+    })();
     return () => { active = false; };
   }, [accountId, authenticatedFetch, focused, reload, syncParticipantRoles]);
 
   useEffect(() => {
     if (!focused || !accountId) return;
     let active = true;
-    void getMyProfile(authenticatedFetch).then((value) => { if (active) { setProfile(value); setError(''); } })
-      .catch((issue) => { if (active) setError(issue instanceof Error ? issue.message : 'Your profile could not be loaded.'); })
-      .finally(() => { if (active) setLoading(false); });
+    void (async () => {
+      await roleRequest.current?.catch(() => undefined);
+      if (!active) return;
+      try {
+        const value = await getMyProfile(authenticatedFetch);
+        if (active) { setProfile(value); setError(''); }
+      } catch (issue) {
+        if (active) setError(issue instanceof Error ? issue.message : 'Your profile could not be loaded.');
+      } finally { if (active) setLoading(false); }
+    })();
     return () => { active = false; };
   }, [accountId, authenticatedFetch, focused, reload]);
 
   async function manageRole(role: ParticipantProfile['roleCode'], enroll: boolean) {
-    if (changingRole || !canManage) return;
-    setChangingRole(true); setRoleError('');
+    if (roleRequest.current || !canManage || loading) return;
+    const scope = focusScope.current;
+    const request = changeProfileRole(authenticatedFetch, role, enroll);
+    roleRequest.current = request;
+    setChangingRole(true); setRoleError(''); setRoleFeedback('');
     try {
-      await changeProfileRole(authenticatedFetch, role, enroll);
+      await request;
+      if (scope !== focusScope.current) return;
+      setEnrollmentChoice(undefined);
+      setRoleFeedback(enroll ? `${roleLabel(role)} added. Switch to this role to fill in its profile.` : `Now active as ${roleLabel(role)}.`);
       setLoading(true); setProfile(undefined); setRoles(undefined); setRolesUnavailable(false); setReload((value) => value + 1);
-    } catch (issue) { setRoleError(issue instanceof Error ? issue.message : 'Your role could not be updated.'); }
-    finally { setChangingRole(false); }
+    } catch (issue) {
+      if (scope === focusScope.current) setRoleError(issue instanceof Error ? issue.message : 'Your role could not be updated.');
+    } finally {
+      if (roleRequest.current === request) roleRequest.current = null;
+      if (scope === focusScope.current) setChangingRole(false);
+    }
   }
 
   const fields = profile?.profileFields;
@@ -104,7 +138,16 @@ export default function ProfileScreen() {
     <ScrollView contentContainerStyle={styles.content}>
     {loading ? <View style={styles.loading}><ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /></View> : null}
     {error ? <Notice tone="error" title="Profile unavailable" message={error} /> : null}
-    {!loading && error ? <Button label="Try again" variant="secondary" onPress={() => { setLoading(true); setReload((value) => value + 1); }} /> : null}
+    {!loading && error ? <>
+      <Button label="Try again" variant="secondary" disabled={changingRole} onPress={() => { setLoading(true); setReload((value) => value + 1); }} />
+      {canManage && roles && roles.length > 1 ? <Section title="Choose an active role">
+        {roles.map((role) => <Button key={role} label={roleLabel(role)} variant="ghost" disabled={changingRole} onPress={() => {
+          setShowRoles(true);
+          void manageRole(role, false);
+        }} />)}
+        {roleError ? <Notice tone="error" title="Role switch failed" message={roleError} /> : null}
+      </Section> : null}
+    </> : null}
 
     {!loading && !error && profile ? <>
       <View style={styles.hero}>
@@ -129,11 +172,14 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.actions}>
-        <Action label="Edit profile" primary onPress={() => router.push('/edit-profile')} />
-        <Action label={showRoles ? 'Hide roles' : 'Manage roles'} expanded={showRoles} onPress={() => setShowRoles((value) => !value)} />
+        <Action label="Edit profile" primary disabled={changingRole} onPress={() => router.push('/edit-profile')} />
+        <Action label={showRoles ? 'Hide roles' : 'Manage roles'} expanded={showRoles} disabled={changingRole} onPress={() => setShowRoles((value) => !value)} />
       </View>
 
       {showRoles ? <Section title="Roles">
+        <Text style={styles.muted}>Your roles share one account. Each has its own profile details.</Text>
+        {roleFeedback ? <Text style={styles.backText} accessibilityLiveRegion="polite">{roleFeedback}</Text> : null}
+        {changingRole ? <ActivityIndicator accessibilityLabel="Updating roles" color={colors.evergreen} /> : null}
         {roles?.map((role) => <View key={role} style={styles.roleRow}>
           <View style={styles.roleCopy}><Text style={styles.roleName}>{roleLabel(role)}</Text><Text style={styles.muted}>{profile.roleCode === role ? 'Currently active' : 'Enrolled'}</Text></View>
           {canManage && profile.roleCode !== role ? <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${roleLabel(role)}`} accessibilityState={{ disabled: changingRole }} disabled={changingRole} onPress={() => void manageRole(role, false)} style={styles.inlineButton}><Text style={styles.inlineButtonText}>Switch</Text></Pressable> : null}
@@ -141,8 +187,27 @@ export default function ProfileScreen() {
         {rolesUnavailable ? <><Text style={styles.muted}>Your enrolled roles could not be loaded.</Text><Button label="Try loading roles again" variant="ghost" onPress={() => setReload((value) => value + 1)} /></> : null}
         {!roles && !rolesUnavailable ? <ActivityIndicator accessibilityLabel="Loading roles" color={colors.evergreen} /> : null}
         {roles && !canManage ? <Text style={styles.muted}>Role switching and enrolment are not available right now.</Text> : null}
-        {canManage && roles ? participantRoles.filter((role) => !roles.includes(role)).map((role) => <Pressable key={role} accessibilityRole="button" disabled={changingRole} onPress={() => void manageRole(role, true)} style={styles.addRole}><Text style={styles.addRoleText}>＋ Add {roleLabel(role)} role</Text></Pressable>) : null}
-        {roleError ? <Notice tone="error" title="Role update failed" message={roleError} /> : null}
+        {canManage && roles && !enrollmentChoice ? participantRoles.filter((role) => !roles.includes(role)).map((role) => (
+          <Pressable key={role} accessibilityRole="button" disabled={changingRole} onPress={() => setEnrollmentChoice(role)} style={styles.addRole}>
+            <Text style={styles.addRoleText}>＋ Add {roleLabel(role)}</Text>
+            <Text style={styles.muted}>{roleSummary[role]}</Text>
+          </Pressable>
+        )) : null}
+        {roleFeedback.startsWith('Now active') ? <Button label="Edit active role details" variant="ghost" disabled={changingRole}
+          onPress={() => router.push({ pathname: '/edit-profile', params: { section: profile.roleCode } })} /> : null}
+        {enrollmentChoice ? <View style={styles.roleConfirmation}>
+          <Text style={styles.roleName}>Add {roleLabel(enrollmentChoice)}?</Text>
+          <Text style={styles.muted}>{roleSummary[enrollmentChoice]} Your current role will stay active.</Text>
+          <Button label="Confirm role enrollment" loading={changingRole} onPress={() => void manageRole(enrollmentChoice, true)} />
+          <Button label="Cancel" variant="ghost" disabled={changingRole} onPress={() => setEnrollmentChoice(undefined)} />
+        </View> : null}
+        {roleError ? <>
+          <Notice tone="error" title="Role update failed" message={roleError} />
+          <Button label="Refresh role status" variant="ghost" onPress={() => {
+            setLoading(true); setProfile(undefined); setRoles(undefined); setRoleError(''); setEnrollmentChoice(undefined);
+            setReload((value) => value + 1);
+          }} />
+        </> : null}
       </Section> : null}
 
       <View style={styles.trust}>
@@ -277,6 +342,7 @@ const styles = StyleSheet.create({
   trust: { paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   contact: { gap: 4 },
   detailProject: { gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 12 },
+  roleConfirmation: { gap: 8, padding: 14, backgroundColor: colors.mint, borderRadius: radius.small },
   identity: { paddingHorizontal: 20, paddingTop: 8 },
   name: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }, headline: { color: colors.ink, fontSize: 15, fontWeight: '600', marginTop: 4 }, location: { color: colors.inkMuted, fontSize: 14, marginTop: 7 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 }, badge: { backgroundColor: colors.cream, borderRadius: radius.pill, color: colors.ink, fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 6 }, activeBadge: { backgroundColor: colors.evergreen, color: colors.white },

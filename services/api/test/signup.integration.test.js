@@ -76,10 +76,10 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   });
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
-  async function request(path, input, accessToken, method = input ? 'POST' : 'GET') {
+  async function request(path, input, accessToken, method = input ? 'POST' : 'GET', extraHeaders = {}) {
     const response = await fetch(base + path, {
       method,
-      headers: { ...(input && { 'Content-Type': 'application/json' }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
+      headers: { ...extraHeaders, ...(input && { 'Content-Type': 'application/json' }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
       body: input && JSON.stringify(input),
     });
     return { status: response.status, payload: await response.json(), retryAfter: response.headers.get('Retry-After') };
@@ -180,11 +180,17 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
       const projects = await request('/me/profile', undefined, token);
       assert.deepEqual(projects.payload.data.profileFields.projects, [other, edited]);
       if (input === founder) {
-        assert.equal((await request('/me/roles', { roleCode: 'professional' }, token)).status, 201);
+        assert.equal((await request('/me/active-role', { roleCode: 'professional' }, token, 'PUT')).status, 403);
+        const concurrent = await Promise.all([0, 1].map(() => request('/me/roles', { roleCode: 'professional' }, token)));
+        assert.deepEqual(concurrent.map(({ status }) => status).sort(), [201, 409]);
+        assert.equal((await request('/me/profile', undefined, token)).payload.data.roleCode, 'founder');
         assert.equal((await request('/me/active-role', { roleCode: 'professional' }, token, 'PUT')).status, 200);
         const separateRole = await request('/me/profile', undefined, token);
         assert.deepEqual(separateRole.payload.data.profileFields.projects, []);
         assert.deepEqual(separateRole.payload.data.profileFields.experiences, []);
+        const stale = await request('/me/profile', { bio: 'Must not leak between roles' }, token, 'PATCH', { 'X-Profile-Role': 'founder' });
+        assert.equal(stale.status, 409);
+        assert.equal((await request('/me/profile', undefined, token)).payload.data.profileFields.bio, separateRole.payload.data.profileFields.bio);
         assert.equal((await request('/me/active-role', { roleCode: 'founder' }, token, 'PUT')).status, 200);
         assert.deepEqual((await request('/me/profile', undefined, token)).payload.data.profileFields.projects, [other, edited]);
       }
@@ -560,8 +566,15 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal(preserved.payload.data.profileFields.experiences[0].durationMonths, 12);
   assert.equal((await request('/auth/me', undefined, token)).status, 200);
 
+  assert.equal((await request('/me/active-role', { roleCode: 'founder' }, fresh.payload.data.accessToken, 'PUT')).status, 200);
   const secondDevice = await request('/auth/login', { email: professional.email, password: newPassword });
   assert.equal(secondDevice.status, 200);
+  const restoredRole = await request('/me/profile', undefined, secondDevice.payload.data.accessToken);
+  assert.equal(restoredRole.payload.data.roleCode, 'founder');
+  assert.deepEqual(restoredRole.payload.data.profileFields.projects, []);
+  assert.equal((await request('/me/active-role', { roleCode: 'professional' }, secondDevice.payload.data.accessToken, 'PUT')).status, 200);
+  const restoredProfessional = await request('/me/profile', undefined, fresh.payload.data.accessToken);
+  assert.deepEqual(restoredProfessional.payload.data.profileFields.projects, preserved.payload.data.profileFields.projects);
   const firstDevice = fresh.payload.data;
   const rotated = await request('/auth/refresh', { refreshToken: firstDevice.refreshToken });
   assert.equal(rotated.status, 200);

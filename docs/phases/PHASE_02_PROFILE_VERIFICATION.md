@@ -243,3 +243,13 @@ The owner approved the Experience expansion and owner-only professional projects
 - [ ] Add, edit, reorder and remove projects, then relaunch and sign in again. Check the skill picker, invalid links, opening a valid HTTP/HTTPS link, and role/account isolation.
 
 The owner authorized progression from Step 02.6 to Step 02.7. Outstanding physical-device checks and unresolved decisions remain pending.
+
+### Step 02.7 Role Management and Switching
+
+The scoped demo approval under DEC-005 and G-06 / DEC-047 supports adding and switching participant roles. Enrollment initializes an empty role profile and keeps the current role active. Participants can then switch and supply role-specific information through the existing editors. Signup minimums apply to registration; no separate enrollment-time data requirements have been approved. Role removal is outside the demo approval. Account role selection is persisted on the server and independent of Business memberships.
+
+- [ ] On a physical device, enroll a new role, cancel an enrollment, switch through all three roles and edit the active role's details.
+- [ ] Verify active role after app restart and a fresh sign-in. Check another account, profile data, media and role isolation.
+- [ ] Check failed updates, refresh, rapid taps, accessibility feedback and returning to Profile while a switch is in flight.
+
+The owner authorized progression from Step 02.7 to Step 02.8. Outstanding physical-device checks and unresolved decisions remain pending.
