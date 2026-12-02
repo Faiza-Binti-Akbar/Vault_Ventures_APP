@@ -1,11 +1,12 @@
 const { ApiError } = require('../../middleware/api-error');
 const { normalizeSelections } = require('./profile.catalog');
 
-const COMMON = new Set(['displayName', 'bio', 'experiences']);
+const PERSONAL_FIELDS = ['displayName', 'bio', 'headline', 'location'];
+const COMMON = new Set([...PERSONAL_FIELDS, 'experiences']);
 const ROLE_FIELDS = {
   founder: COMMON,
   investor: new Set([
-    'displayName', 'bio', 'investorType', 'availableAmount', 'minAmount',
+    ...PERSONAL_FIELDS, 'investorType', 'availableAmount', 'minAmount',
     'maxAmount', 'locationPreference', 'involvementLevel',
     'industries', 'stagePreference', 'riskPreference',
   ]),
@@ -92,6 +93,8 @@ function validateProfileInput(role, body) {
   Object.keys(body).filter((key) => !allowed.has(key)).forEach((key) => fields.push(fieldError(key, 'Unknown field.')));
   optionalText(body.displayName, 'displayName', fields, 120);
   optionalText(body.bio, 'bio', fields, 5000);
+  optionalText(body.headline, 'headline', fields, 120);
+  optionalText(body.location, 'location', fields, 160);
   if (typeof body.displayName === 'string' && !body.displayName.trim()) fields.push(fieldError('displayName', 'Display name cannot be empty.'));
   if (role === 'founder') experiences(body.experiences, false, fields);
   if (role === 'investor') {

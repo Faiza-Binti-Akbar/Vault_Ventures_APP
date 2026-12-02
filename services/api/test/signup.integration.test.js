@@ -75,9 +75,9 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   });
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
-  async function request(path, input, accessToken) {
+  async function request(path, input, accessToken, method = input ? 'POST' : 'GET') {
     const response = await fetch(base + path, {
-      method: input ? 'POST' : 'GET',
+      method,
       headers: { ...(input && { 'Content-Type': 'application/json' }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
       body: input && JSON.stringify(input),
     });
@@ -128,7 +128,27 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
     const fields = profile.payload.data.profileFields;
     assert.equal(fields.displayName, input.details.name);
     assert.equal(fields.phone, input.details.phone);
+    assert.equal(fields.phoneVerified, false);
     assert.equal(fields.location, input.details.location);
+    assert.equal(fields.headline, input === founder ? input.details.occupation : input === professional ? input.details.title : null);
+    const token = login.payload.data.accessToken;
+    const update = (body) => request('/me/profile', body, token, 'PATCH');
+    assert.equal((await update({ phone: '+12025550111', phoneVerified: true })).status, 400);
+    assert.equal((await update({ displayName: ' ' })).status, 400);
+    assert.equal((await update({ headline: 'h'.repeat(121), location: 'l'.repeat(161) })).status, 400);
+    const bio = 'Shared personal editor integration fixture.';
+    assert.equal((await update({ displayName: 'Updated Fixture Name', bio, headline: ' Updated headline ', location: ' Updated location ' })).status, 200);
+    const { payload: readback } = await request('/me/profile', undefined, token);
+    assert.equal(readback.data.profileFields.displayName, 'Updated Fixture Name');
+    assert.equal(readback.data.profileFields.bio, bio);
+    assert.equal(readback.data.profileFields.headline, 'Updated headline');
+    assert.equal(readback.data.profileFields.location, 'Updated location');
+    if (input === founder) assert.equal(readback.data.profileFields.occupation, 'Updated headline');
+    if (input === professional) assert.equal(readback.data.profileFields.professionalTitle, 'Updated headline');
+    if (input === investor) assert.equal(readback.data.profileFields.investorType, fields.investorType);
+    assert.equal(readback.data.profileFields.phone, input.details.phone);
+    assert.equal(readback.data.profileFields.phoneVerified, false);
+    assert.equal((await update({ displayName: input.details.name, bio: fields.bio, headline: fields.headline, location: fields.location })).status, 200);
     if (input === founder) {
       assert.equal(fields.occupation, input.details.occupation);
       assert.equal(fields.signupIndustry, catalogs.industry[0].label);

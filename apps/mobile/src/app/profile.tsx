@@ -81,7 +81,10 @@ export default function ProfileScreen() {
 
   const fields = profile?.profileFields;
   const completion = profile?.completeness;
-  const headline = profile?.roleCode === 'founder' ? fields?.occupation : profile?.roleCode === 'professional' ? fields?.professionalTitle : fields?.investorType === 'large' ? 'Large investor' : fields?.investorType === 'small_micro' ? 'Small / Micro investor' : undefined;
+  const headline = fields?.headline ?? (profile?.roleCode === 'founder' ? fields?.occupation
+    : profile?.roleCode === 'professional' ? fields?.professionalTitle
+      : fields?.investorType === 'large' ? 'Large investor'
+        : fields?.investorType === 'small_micro' ? 'Small / Micro investor' : undefined);
   const heldRoles = profile
     ? [...new Set([profile.roleCode, ...(roles ?? account?.roles ?? [])])]
     : [];
@@ -139,11 +142,31 @@ export default function ProfileScreen() {
       </Section> : null}
 
       <View style={styles.trust}>
-        <Text style={styles.muted}>{account?.emailVerified ? 'Email verified' : 'Email unverified'}  ·  Identity tier {account?.verificationTier ?? 0}</Text>
+        <Text style={styles.muted}>Identity tier {account?.verificationTier ?? 0}</Text>
       </View>
       <Section title="About">
-        <Text style={fields?.bio ? styles.bio : styles.empty}>{fields?.bio || 'Add a short introduction to help people understand your background and goals.'}</Text>
-        <View><Detail label="Phone" value={fields?.phone} /><Detail label="Location" value={fields?.location} /><Detail label="Occupation" value={fields?.occupation} /><Detail label="Industry" value={fields?.signupIndustry} /><Detail label="Experience" value={fields?.relevantExperience} /><Detail label="Professional title" value={fields?.professionalTitle} /><Detail label="Experience level" value={fields?.experienceLevel ? readable(fields.experienceLevel) : null} /><Detail label="Primary skills" value={fields?.primarySkills?.join(', ')} /></View>
+        <Text style={fields?.bio ? styles.bio : styles.empty}>{fields?.bio || 'No bio added yet.'}</Text>
+        <View>
+          <Detail label="Industry" value={fields?.signupIndustry} />
+          <Detail label="Experience" value={fields?.relevantExperience} />
+          <Detail label="Experience level" value={fields?.experienceLevel ? readable(fields.experienceLevel) : null} />
+          <Detail label="Primary skills" value={fields?.primarySkills?.join(', ')} />
+        </View>
+        <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'personal' } })}>
+          <Text style={styles.backText}>Edit personal information</Text>
+        </Pressable>
+      </Section>
+      <Section title="Account contact">
+        <View style={styles.contact}>
+          <Detail label="Email" value={account?.email || 'Unavailable'} />
+          {account?.email ? <Text style={styles.muted}>{account.emailVerified ? 'Email verified' : 'Email not verified'}</Text> : null}
+        </View>
+        <View style={styles.contact}>
+          <Detail label="Phone" value={fields?.phone || 'Not provided'} />
+          {fields?.phone ? <Text style={styles.muted}>
+            {fields.phoneVerified === undefined ? 'Phone verification status unavailable' : fields.phoneVerified ? 'Phone verified' : 'Phone not verified'}
+          </Text> : null}
+        </View>
       </Section>
       {completion?.calculationStatus === 'demo' ? <Section title={`Profile completion · ${completion.percentage}%`}>
         <View style={styles.progressTrack} accessible accessibilityRole="progressbar" accessibilityLabel="Profile completion" accessibilityValue={{ min: 0, max: 100, now: completion.percentage }}>
@@ -186,6 +209,7 @@ const styles = StyleSheet.create({
   editMediaText: { color: colors.white, fontSize: 13, fontWeight: '700' },
   photoEdit: { minHeight: 44, justifyContent: 'center' },
   trust: { paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  contact: { gap: 4 },
   identity: { paddingHorizontal: 20, paddingTop: 8 },
   name: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }, headline: { color: colors.ink, fontSize: 15, fontWeight: '600', marginTop: 4 }, location: { color: colors.inkMuted, fontSize: 14, marginTop: 7 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 }, badge: { backgroundColor: colors.cream, borderRadius: radius.pill, color: colors.ink, fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 6 }, activeBadge: { backgroundColor: colors.evergreen, color: colors.white },

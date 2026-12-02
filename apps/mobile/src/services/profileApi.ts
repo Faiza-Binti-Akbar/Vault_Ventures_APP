@@ -1,7 +1,9 @@
 export type Experience = { roleTitle: string; organisation?: string | null; durationMonths?: number | null; industryCode?: string | null };
 export type ProfileFields = {
   displayName: string | null;
+  headline?: string | null;
   phone?: string | null;
+  phoneVerified?: boolean;
   location?: string | null;
   occupation?: string;
   signupIndustry?: string;

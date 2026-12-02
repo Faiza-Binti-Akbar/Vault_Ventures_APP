@@ -5,6 +5,8 @@ const { fields: catalogFields, listCatalog, readSelections, writeSelections, ent
 
 const REQUIRED_PROFILE_MIGRATION = '20261129120000_founder_experience_industry';
 const CATALOG_MIGRATION = '20261128120000_participant_profile_catalog_schema';
+const SIGNUP_PROFILE_MIGRATION = '20261129130000_participant_signup_profile';
+const INVESTOR_HEADLINE_MIGRATION = '20261202120000_investor_profile_headline';
 
 const PROFILE_TABLE = {
   founder: 'founder_profiles', investor: 'investor_profiles', professional: 'professional_profiles',
@@ -83,11 +85,11 @@ class MySqlProfileRepository {
   async getProfile(accountDbId, accountRoleId, role) {
     const table = PROFILE_TABLE[role];
     const [signupMigrations] = await this.pool.execute(
-      'SELECT version FROM schema_migrations WHERE version = ?', ['20261129130000_participant_signup_profile'],
+      'SELECT version FROM schema_migrations WHERE version = ?', [SIGNUP_PROFILE_MIGRATION],
     );
     const signupReady = signupMigrations.length > 0;
     const [accountRows] = await this.pool.execute(
-      signupReady ? 'SELECT display_name, phone_e164, location FROM accounts WHERE id = ? LIMIT 1'
+      signupReady ? 'SELECT display_name, phone_e164, phone_verified_at, location FROM accounts WHERE id = ? LIMIT 1'
         : 'SELECT display_name FROM accounts WHERE id = ? LIMIT 1', [accountDbId],
     );
     const [profileRows] = await this.pool.execute(`SELECT * FROM ${table} WHERE account_role_id = ? LIMIT 1`, [accountRoleId]);
@@ -101,14 +103,17 @@ class MySqlProfileRepository {
       ? await readSelections(this.pool, role, profile) : {};
     if (signupReady) {
       selections.phone = accountRows[0]?.phone_e164 ?? null;
+      selections.phoneVerified = Boolean(selections.phone && accountRows[0]?.phone_verified_at);
       selections.location = accountRows[0]?.location ?? null;
+      if (role === 'founder') selections.occupation = profile?.current_occupation ?? null;
+      if (role === 'professional') selections.professionalTitle = profile?.professional_title ?? null;
       if (role === 'founder' && profile?.signup_industry_id) {
         const [[industry]] = await this.pool.execute('SELECT label FROM reference_list_entries WHERE id = ?', [profile.signup_industry_id]);
-        Object.assign(selections, { occupation: profile.current_occupation, signupIndustry: industry?.label, relevantExperience: profile.relevant_experience });
+        Object.assign(selections, { signupIndustry: industry?.label, relevantExperience: profile.relevant_experience });
       }
-      if (role === 'professional' && profile?.professional_title) {
+      if (role === 'professional' && profile) {
         const [skills] = await this.pool.execute('SELECT e.label FROM professional_primary_skills s JOIN reference_list_entries e ON e.id = s.skill_entry_id WHERE s.professional_profile_id = ? ORDER BY e.sort_order, e.id', [profile.id]);
-        Object.assign(selections, { professionalTitle: profile.professional_title, experienceLevel: profile.experience_level, primarySkills: skills.map(({ label }) => label) });
+        Object.assign(selections, { experienceLevel: profile.experience_level, primarySkills: skills.map(({ label }) => label) });
       }
     }
     return { displayName: accountRows[0]?.display_name ?? null, profile, experiences: experienceRows, selections };
@@ -129,6 +134,18 @@ class MySqlProfileRepository {
         }
       }
       if (Object.hasOwn(input, 'displayName')) await connection.execute('UPDATE accounts SET display_name = ? WHERE id = ?', [input.displayName?.trim() || null, accountDbId]);
+      const writesLocation = Object.hasOwn(input, 'location');
+      const writesHeadline = Object.hasOwn(input, 'headline');
+      if (writesLocation || writesHeadline) {
+        const versions = [];
+        if (writesLocation || role !== 'investor') versions.push(SIGNUP_PROFILE_MIGRATION);
+        if (writesHeadline && role === 'investor') versions.push(INVESTOR_HEADLINE_MIGRATION);
+        for (const version of versions) {
+          const [rows] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [version]);
+          if (!rows.length) throw new ApiError(503, 'PROFILE_SCHEMA_REQUIRED', 'Profile editing requires the current profile schema.');
+        }
+        if (writesLocation) await connection.execute('UPDATE accounts SET location = ? WHERE id = ?', [input.location?.trim() || null, accountDbId]);
+      }
       let profileId;
       if (role === 'founder') {
         await connection.execute(`INSERT INTO founder_profiles (account_role_id, bio) VALUES (?, ?)
@@ -155,6 +172,10 @@ class MySqlProfileRepository {
         if (Object.hasOwn(input, 'experiences')) {
           await saveExperiences(connection, role, profileId, input.experiences);
         }
+      }
+      if (writesHeadline) {
+        const column = { founder: 'current_occupation', investor: 'headline', professional: 'professional_title' }[role];
+        await connection.execute(`UPDATE ${PROFILE_TABLE[role]} SET ${column} = ? WHERE account_role_id = ?`, [input.headline?.trim() || null, accountRoleId]);
       }
       if (writesCatalog) {
         if (!profileId) [[{ id: profileId }]] = await connection.execute('SELECT id FROM investor_profiles WHERE account_role_id = ?', [accountRoleId]);

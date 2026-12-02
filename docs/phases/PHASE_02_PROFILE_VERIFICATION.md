@@ -195,3 +195,10 @@ The owner visually accepted the revised Step 02.1 Profile layout after reviewing
 - [ ] Check default cover and avatar, then choose and preview a JPEG, PNG or WebP. On Android check the wide crop. Check the saved cover in portrait and on a narrow Web window.
 - [ ] Replace and remove each image separately. Cancel selection and removal, reject invalid and oversized images, and retry after an interrupted upload. Confirm the previous image survives a rejected upload.
 - [ ] Relaunch and sign in again. Confirm both images persist, then switch accounts and check that no previous account image appears. Exercise large text, screen reader labels and loading/error feedback.
+
+### Step 02.2 checkpoint
+
+The owner authorized progression to Step 02.3. Step 02.2 added personal editing for name, About, headline and location, plus read-only contact verification. Local MariaDB integration and mobile checks passed. A 320 px Web fixture was inspected.
+
+- [ ] On a physical device, edit and save each personal field, return to Profile and confirm the saved values after relaunch.
+- [ ] Verify discard handling, keyboard navigation, large text and screen-reader announcement of validation and save feedback.

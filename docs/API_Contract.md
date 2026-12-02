@@ -113,6 +113,10 @@ Tier 1 submission and separate Web Admin review are mandatory R1 capability unde
 
 `GET`, `PUT` and `DELETE /api/v1/me/profile/cover` reuse the existing private profile-photo contract. The participant session determines the owner. GET returns the existing media envelope or null data. PUT accepts uncompressed plain-text Base64 for JPEG, PNG or WebP up to 5 MB and returns the saved media envelope. DELETE returns 204. Responses are private and no-store. Profile-picture operations remain at `/api/v1/me/profile/photo`.
 
+The owner-only profile response includes `profileFields.phoneVerified` when signup profile fields are available. It is derived from the saved phone and verification timestamp. Profile PATCH cannot set phone or verification fields.
+
+Step 02.2 Profile GET and PATCH expose `headline` for the active role and `location` for the account. Founder headline maps to signup occupation and Skilled Professional headline maps to signup title. Investor headline is optional and independent of investor category and location preference. PATCH accepts up to 120 characters for headline and 160 for location after trimming. Null or blank clears the field.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.

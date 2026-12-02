@@ -14,8 +14,9 @@ type ExperienceForm = { roleTitle: string; organisation: string; durationMonths:
 const emptyExperience = (): ExperienceForm => ({ roleTitle: '', organisation: '', durationMonths: '', industryCode: '' });
 
 export default function EditProfileScreen() {
-  const { media } = useLocalSearchParams<{ media?: string }>();
+  const { media, section } = useLocalSearchParams<{ media?: string; section?: string }>();
   const mediaKind = media === 'photo' || media === 'cover' ? media : undefined;
+  const personalOnly = section === 'personal';
   const { account, authenticatedFetch } = useAuth();
   const [profile, setProfile] = useState<ParticipantProfile>();
   const [form, setForm] = useState<Record<string, string>>({});
@@ -51,7 +52,8 @@ export default function EditProfileScreen() {
       const f = value.profileFields;
       setProfile(value);
       setForm({
-        displayName: f.displayName ?? '', bio: f.bio ?? '', investorType: f.investorType ?? '',
+        displayName: f.displayName ?? '', bio: f.bio ?? '', headline: f.headline ?? '',
+        location: f.location ?? '', investorType: f.investorType ?? '',
         availableAmount: f.availableAmount ?? '', minAmount: f.minAmount ?? '', maxAmount: f.maxAmount ?? '',
         locationPreference: f.locationPreference ?? '', involvementLevel: f.involvementLevel ?? '',
         availabilityHoursPerWeek: f.availabilityHoursPerWeek?.toString() ?? '',
@@ -65,7 +67,7 @@ export default function EditProfileScreen() {
       })));
       setCatalogs(undefined);
       setCatalogError('');
-      setCatalogLoading(true);
+      setCatalogLoading(!personalOnly);
     } catch (issue) {
       if (requestId === profileRequest.current) {
         setError(issue instanceof Error ? issue.message : 'Your profile could not be loaded.');
@@ -73,7 +75,7 @@ export default function EditProfileScreen() {
     } finally {
       if (requestId === profileRequest.current) setLoading(false);
     }
-  }, [accountId, authenticatedFetch]);
+  }, [accountId, authenticatedFetch, personalOnly]);
 
   useFocusEffect(useCallback(() => {
     profileRequest.current += 1;
@@ -95,7 +97,7 @@ export default function EditProfileScreen() {
   }, [loadProfile, mediaKind]));
 
   useEffect(() => {
-    if (!roleCode) return;
+    if (!roleCode || personalOnly) return;
     const lists = roleCode === 'founder' ? ['industry'] : roleCode === 'investor' ? ['industry', 'business_stage', 'risk_level'] : ['skill', 'skill_proficiency'];
     let active = true;
     void Promise.all(lists.map(async (list) => [list, await getProfileCatalog(authenticatedFetch, list)] as const))
@@ -103,7 +105,7 @@ export default function EditProfileScreen() {
       .catch((issue: Error) => { if (active) setCatalogError(issue.message); })
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
-  }, [accountId, authenticatedFetch, roleCode]);
+  }, [accountId, authenticatedFetch, personalOnly, roleCode]);
 
   usePreventRemove(hasUnsavedChanges && Boolean(accountId), ({ repeat }) => {
     if (saving) {
@@ -124,7 +126,7 @@ export default function EditProfileScreen() {
     if (saving) return;
     setForm((current) => ({ ...current, [key]: value }));
     setFieldErrors((current) => ({ ...current, [key]: '' }));
-    if (key === 'displayName' || key === 'bio') setPersonalDirty(true);
+    if (['displayName', 'bio', 'headline', 'location'].includes(key)) setPersonalDirty(true);
     else setRoleDirty(true);
     setSavedSection(undefined);
   };
@@ -160,9 +162,28 @@ export default function EditProfileScreen() {
   }
   async function save(section: 'personal' | 'role') {
     if (!profile || saving) return;
+    if (section === 'personal') {
+      const displayName = form.displayName.trim();
+      const bio = form.bio.trim();
+      const errors: Record<string, string> = {};
+      if (!displayName) errors.displayName = 'Enter your full name.';
+      else if (displayName.length > 120) errors.displayName = 'Use 120 characters or fewer.';
+      if (bio.length > 5000) errors.bio = 'Use 5,000 characters or fewer.';
+      if (form.headline.trim().length > 120) errors.headline = 'Use 120 characters or fewer.';
+      if (form.location.trim().length > 160) errors.location = 'Use 160 characters or fewer.';
+      if (Object.keys(errors).length) {
+        setFieldErrors(errors);
+        return;
+      }
+    }
     setSaving(true); setSavedSection(undefined); setError(''); setFieldErrors({});
     const fields: Partial<ProfileFields> = section === 'personal'
-      ? { displayName: nullable(form.displayName), bio: nullable(form.bio) }
+      ? {
+          displayName: nullable(form.displayName),
+          bio: nullable(form.bio),
+          ...(nullable(form.headline) !== (profile.profileFields.headline ?? null) && { headline: nullable(form.headline) }),
+          ...(nullable(form.location) !== (profile.profileFields.location ?? null) && { location: nullable(form.location) }),
+        }
       : {};
     if (section === 'role') {
     Object.assign(fields, selections);
@@ -194,16 +215,21 @@ export default function EditProfileScreen() {
     </View>
   </AuthShell>;
 
-  return <AuthShell compact eyebrow="Your account" title="Edit profile" subtitle="Update your introduction and the details that matter for your role.">
-    {loading ? <ActivityIndicator color={colors.evergreen} /> : null}
+  return <AuthShell compact title={personalOnly ? 'Personal information' : 'Edit profile'} subtitle={personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
+    {loading ? <ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /> : null}
     {error ? <Notice tone="error" title={profile ? 'Changes could not be saved' : 'Profile unavailable'} message={error} /> : null}
     {!loading && !profile && error ? <Button label="Try again" variant="secondary" onPress={() => void loadProfile()} /> : null}
     {!loading && profile ? <View style={styles.form}>
-      <ProfilePhoto key={accountId ?? 'no-account'} editable />
-      <ProfilePhoto key={`cover-${accountId ?? 'no-account'}`} kind="cover" editable />
-      <FormField label="Display name" editable={!saving} value={form.displayName} error={fieldErrors.displayName} onChangeText={(v) => set('displayName', v)} />
-      <FormField label="Bio / background" editable={!saving} value={form.bio} error={fieldErrors.bio} onChangeText={(v) => set('bio', v)} multiline numberOfLines={4} />
-      <Button label="Save personal details" disabled={saving || !personalDirty} onPress={() => void save('personal')} />
+      {!personalOnly ? <>
+        <ProfilePhoto key={accountId ?? 'no-account'} editable />
+        <ProfilePhoto key={`cover-${accountId ?? 'no-account'}`} kind="cover" editable />
+      </> : null}
+      <FormField label="Full name" editable={!saving} value={form.displayName} error={fieldErrors.displayName} onChangeText={(v) => set('displayName', v)} />
+      <FormField label="Professional headline" editable={!saving} value={form.headline} error={fieldErrors.headline} onChangeText={(v) => set('headline', v)} />
+      <FormField label="Location" editable={!saving} value={form.location} error={fieldErrors.location} onChangeText={(v) => set('location', v)} />
+      <FormField label="About" editable={!saving} value={form.bio} error={fieldErrors.bio} onChangeText={(v) => set('bio', v)} multiline numberOfLines={4} />
+      <Button label="Save personal details" loading={saving && personalOnly} disabled={saving || !personalDirty} onPress={() => void save('personal')} />
+      {!personalOnly ? <>
       {profile.roleCode === 'investor' ? <>
         <Choice label="Investor type" disabled={saving} error={fieldErrors.investorType} value={form.investorType} options={[['large', 'Large'], ['small_micro', 'Small / Micro']]} onChange={(v) => set('investorType', v)} />
         {money('availableAmount', 'Available amount')}
@@ -280,9 +306,10 @@ export default function EditProfileScreen() {
       </> : null}
       {catalogError ? <Notice tone="error" title="Reference lists unavailable" message={catalogError} /> : null}
       <Button label="Save role details" disabled={saving || !roleDirty} onPress={() => void save('role')} />
+      </> : null}
       {savedSection ? <Text accessibilityLiveRegion="polite">{savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
     </View> : null}
-    <Button label="Back to profile" disabled={saving} onPress={() => router.replace('/profile')} variant="ghost" />
+    <Button label="Back to profile" disabled={saving} onPress={() => personalOnly && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
   </AuthShell>;
 }
 

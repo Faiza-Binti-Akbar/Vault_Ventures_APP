@@ -22,6 +22,7 @@ function responseShape(role, row, demoEnabled = false) {
   if (role === 'investor') profileFields = { ...common, investorType: p?.investor_type ?? null, availableAmount: p?.available_amount ?? null, minAmount: p?.min_amount ?? null, maxAmount: p?.max_amount ?? null, locationPreference: p?.location_preference ?? null, involvementLevel: p?.involvement_level ?? null };
   if (role === 'professional') profileFields = { ...common, availabilityHoursPerWeek: p?.availability_hours_per_week ?? null, availableFrom: dateOnly(p?.available_from), compensationType: p?.compensation_type ?? null, compensationMin: p?.compensation_min ?? null, compensationMax: p?.compensation_max ?? null, equityPct: p?.equity_pct ?? null, experiences: row.experiences.map((e) => ({ roleTitle: e.role_title, organisation: e.organisation, durationMonths: e.duration_months })) };
   const fields = { ...profileFields, ...row.selections };
+  fields.headline = (role === 'founder' ? fields.occupation : role === 'professional' ? fields.professionalTitle : p?.headline) ?? null;
   const completeness = demoEnabled ? demoCompletion(role, fields) : { calculationStatus: 'pending_definition', percentage: null };
   return { roleCode: role, profileFields: fields, completeness };
 }
