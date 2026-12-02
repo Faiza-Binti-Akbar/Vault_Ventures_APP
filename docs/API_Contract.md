@@ -109,6 +109,10 @@ Tier 1 submission and separate Web Admin review are mandatory R1 capability unde
 
 ---
 
+### Step 02.1 Participant cover photo
+
+`GET`, `PUT` and `DELETE /api/v1/me/profile/cover` reuse the existing private profile-photo contract. The participant session determines the owner. GET returns the existing media envelope or null data. PUT accepts uncompressed plain-text Base64 for JPEG, PNG or WebP up to 5 MB and returns the saved media envelope. DELETE returns 204. Responses are private and no-store. Profile-picture operations remain at `/api/v1/me/profile/photo`.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.

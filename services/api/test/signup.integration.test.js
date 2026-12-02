@@ -2,6 +2,10 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { randomUUID, randomBytes } = require('node:crypto');
 const test = require('node:test');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const sharp = require('sharp');
 
 test('local signup, protected profiles, login throttling and isolated email OTP work against the database', {
   skip: process.env.RUN_LOCAL_SIGNUP_INTEGRATION !== 'true',
@@ -10,6 +14,15 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal(process.env.DB_HOST, '127.0.0.1');
   assert.equal(process.env.DB_PORT, '3307');
   assert.equal(process.env.DB_NAME, 'vault_ventures_mobile');
+  const mediaDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-profile-media-'));
+  process.env.PROFILE_PHOTO_DIRECTORY = mediaDirectory;
+  t.after(async () => {
+    for (const name of await fs.readdir(mediaDirectory)) {
+      assert.match(name, /^[a-f0-9]{64}$/);
+      await fs.unlink(path.join(mediaDirectory, name));
+    }
+    await fs.rmdir(mediaDirectory);
+  });
   const pool = require('../src/config/database');
   const app = require('express')();
   const { participantAuth } = require('../src/modules/auth/auth.controller');
@@ -160,6 +173,33 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
 
   const login = await request('/auth/login', { email: investor.email, password });
   const token = login.payload.data.accessToken;
+  async function media(kind, accessToken, method = 'GET', body) {
+    const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+    if (body !== undefined) headers['Content-Type'] = 'text/plain';
+    const response = await fetch(`${base}/me/profile/${kind}`, { method, headers, body });
+    return { status: response.status, data: response.status === 204 ? undefined : (await response.json()).data };
+  }
+  const image = async (format) => (await sharp({
+    create: { width: 24, height: 8, channels: 3, background: '#abc' },
+  }).toFormat(format).toBuffer()).toString('base64');
+  assert.equal((await media('cover')).status, 401);
+  const photo = await media('photo', token, 'PUT', await image('jpeg'));
+  const cover = await media('cover', token, 'PUT', await image('png'));
+  assert.equal(photo.status, 200);
+  assert.equal(cover.status, 200);
+  assert.equal((await media('cover', originalProfessionalSession.accessToken)).data, null);
+  assert.equal((await media('cover', token, 'PUT', 'invalid')).status, 400);
+  assert.deepEqual((await media('cover', token)).data, cover.data);
+  const replacement = await media('cover', token, 'PUT', await image('webp'));
+  assert.equal(replacement.status, 200);
+  assert.equal(replacement.data.mediaType, 'image/webp');
+  const rotatedMediaSession = await request('/auth/refresh', { refreshToken: login.payload.data.refreshToken });
+  assert.equal(rotatedMediaSession.status, 200);
+  assert.deepEqual((await media('cover', rotatedMediaSession.payload.data.accessToken)).data, replacement.data);
+  assert.deepEqual((await media('photo', token)).data, photo.data);
+  assert.equal((await media('cover', token, 'DELETE')).status, 204);
+  assert.equal((await media('cover', token)).data, null);
+  assert.equal((await media('photo', token, 'DELETE')).status, 204);
   const send = '/test/email-verification-requests';
   const confirm = '/test/email-verifications';
   assert.equal((await request(send, {})).status, 401);

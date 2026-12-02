@@ -1,5 +1,5 @@
 import { Alert, ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect, usePreventRemove } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { AuthShell } from '../components/AuthShell';
@@ -14,6 +14,8 @@ type ExperienceForm = { roleTitle: string; organisation: string; durationMonths:
 const emptyExperience = (): ExperienceForm => ({ roleTitle: '', organisation: '', durationMonths: '', industryCode: '' });
 
 export default function EditProfileScreen() {
+  const { media } = useLocalSearchParams<{ media?: string }>();
+  const mediaKind = media === 'photo' || media === 'cover' ? media : undefined;
   const { account, authenticatedFetch } = useAuth();
   const [profile, setProfile] = useState<ParticipantProfile>();
   const [form, setForm] = useState<Record<string, string>>({});
@@ -88,9 +90,9 @@ export default function EditProfileScreen() {
     setSavedSection(undefined);
     setPersonalDirty(false);
     setRoleDirty(false);
-    void loadProfile();
+    if (!mediaKind) void loadProfile();
     return () => { profileRequest.current += 1; };
-  }, [loadProfile]));
+  }, [loadProfile, mediaKind]));
 
   useEffect(() => {
     if (!roleCode) return;
@@ -185,12 +187,20 @@ export default function EditProfileScreen() {
     catch (e) { const issue = e as Error & { fieldErrors?: Record<string, string> }; setError(issue.message); setFieldErrors(issue.fieldErrors ?? {}); }
     finally { setSaving(false); }
   }
+  if (mediaKind) return <AuthShell compact title={mediaKind === 'cover' ? 'Cover photo' : 'Profile photo'} subtitle="Choose, preview or remove your photo.">
+    <View style={styles.form}>
+      <ProfilePhoto key={`${accountId}-${mediaKind}`} kind={mediaKind} editable />
+      <Button label="Back to profile" variant="ghost" onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} />
+    </View>
+  </AuthShell>;
+
   return <AuthShell compact eyebrow="Your account" title="Edit profile" subtitle="Update your introduction and the details that matter for your role.">
     {loading ? <ActivityIndicator color={colors.evergreen} /> : null}
     {error ? <Notice tone="error" title={profile ? 'Changes could not be saved' : 'Profile unavailable'} message={error} /> : null}
     {!loading && !profile && error ? <Button label="Try again" variant="secondary" onPress={() => void loadProfile()} /> : null}
     {!loading && profile ? <View style={styles.form}>
       <ProfilePhoto key={accountId ?? 'no-account'} editable />
+      <ProfilePhoto key={`cover-${accountId ?? 'no-account'}`} kind="cover" editable />
       <FormField label="Display name" editable={!saving} value={form.displayName} error={fieldErrors.displayName} onChangeText={(v) => set('displayName', v)} />
       <FormField label="Bio / background" editable={!saving} value={form.bio} error={fieldErrors.bio} onChangeText={(v) => set('bio', v)} multiline numberOfLines={4} />
       <Button label="Save personal details" disabled={saving || !personalDirty} onPress={() => void save('personal')} />

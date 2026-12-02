@@ -82,8 +82,8 @@ export async function updateMyProfile(authFetch: AuthFetch, fields: Partial<Prof
 }
 
 export type CatalogEntry = { code: string; label: string };
-export async function requestProfilePhoto(authFetch: AuthFetch, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: string) {
-  const response = await authFetch(`${baseUrl()}/api/v1/me/profile/photo`, {
+export async function requestProfilePhoto(authFetch: AuthFetch, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: string, kind: 'photo' | 'cover' = 'photo') {
+  const response = await authFetch(`${baseUrl()}/api/v1/me/profile/${kind}`, {
     method, body, headers: body === undefined ? undefined : { 'Content-Type': 'text/plain;charset=UTF-8' },
   });
   if (response.status === 204) return undefined;

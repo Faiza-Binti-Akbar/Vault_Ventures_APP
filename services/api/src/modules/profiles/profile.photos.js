@@ -29,13 +29,16 @@ async function validatedPhoto(encoded) {
 }
 
 class ProfilePhotos {
-  constructor(pool, directory) {
+  constructor(pool, directory, kind = 'photo') {
     this.pool = pool;
     this.directory = directory;
+    if (kind !== 'photo' && kind !== 'cover') throw new Error('Invalid profile media kind');
+    this.table = kind === 'cover' ? 'participant_profile_covers' : 'participant_profile_photos';
+    this.version = kind === 'cover' ? '20261201120000_participant_profile_covers' : VERSION;
   }
   async ready() {
     if (!this.directory || !path.isAbsolute(this.directory)) throw new ApiError(503, 'PROFILE_PHOTO_UNAVAILABLE', 'Profile photo storage is not configured.');
-    const [rows] = await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ?', [VERSION]);
+    const [rows] = await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ?', [this.version]);
     if (!rows.length) throw new ApiError(503, 'PROFILE_PHOTO_UNAVAILABLE', 'Profile photo schema is not installed.');
   }
   file(key) {
@@ -66,13 +69,13 @@ class ProfilePhotos {
     let previous;
     try {
       previous = await this.withOwner(accountId, async (connection, current) => {
-        await connection.execute('INSERT INTO participant_profile_photos (account_id, storage_key, media_type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE storage_key = ?, media_type = ?', [accountId, key, photo.mediaType, key, photo.mediaType]);
+        await connection.execute(`INSERT INTO ${this.table} (account_id, storage_key, media_type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE storage_key = ?, media_type = ?`, [accountId, key, photo.mediaType, key, photo.mediaType]);
         return current?.storage_key;
       });
     } catch (error) {
       // A lost COMMIT acknowledgement leaves persistence uncertain. Retain the file
       // if the database cannot confirm that it is unreferenced.
-      const [rows] = await this.pool.execute('SELECT storage_key FROM participant_profile_photos WHERE storage_key = ?', [key]).catch(() => [[{ storage_key: key }]]);
+      const [rows] = await this.pool.execute(`SELECT storage_key FROM ${this.table} WHERE storage_key = ?`, [key]).catch(() => [[{ storage_key: key }]]);
       if (!rows.length) await this.cleanup(key);
       throw error;
     }
@@ -82,7 +85,7 @@ class ProfilePhotos {
   async remove(accountId) {
     await this.ready();
     const previous = await this.withOwner(accountId, async (connection, current) => {
-      if (current) await connection.execute('DELETE FROM participant_profile_photos WHERE account_id = ?', [accountId]);
+      if (current) await connection.execute(`DELETE FROM ${this.table} WHERE account_id = ?`, [accountId]);
       return current?.storage_key;
     });
     await this.cleanup(previous);
@@ -93,7 +96,7 @@ class ProfilePhotos {
       await connection.beginTransaction();
       const [[owner]] = await connection.execute('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [accountId]);
       if (!owner) throw new ApiError(404, 'NOT_FOUND', 'Participant account not found.');
-      const [[current]] = await connection.execute('SELECT storage_key, media_type FROM participant_profile_photos WHERE account_id = ?', [accountId]);
+      const [[current]] = await connection.execute(`SELECT storage_key, media_type FROM ${this.table} WHERE account_id = ?`, [accountId]);
       const result = await operate(connection, current);
       await connection.commit();
       return result;

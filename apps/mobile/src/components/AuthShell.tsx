@@ -17,6 +17,7 @@ type AuthShellProps = PropsWithChildren<{
   subtitle: string;
   footer?: ReactNode;
   compact?: boolean;
+  showHeading?: boolean;
 }>;
 
 export function AuthShell({
@@ -26,6 +27,7 @@ export function AuthShell({
   children,
   footer,
   compact = false,
+  showHeading = true,
 }: AuthShellProps) {
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -45,11 +47,11 @@ export function AuthShell({
             <Text style={styles.brandName}>VAULT VENTURES</Text>
           </View>
 
-          <View style={styles.heading}>
+          {showHeading ? <View style={styles.heading}>
             {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
-          </View>
+          </View> : null}
 
           {children}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
