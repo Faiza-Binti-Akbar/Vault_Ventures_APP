@@ -16,6 +16,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal(process.env.DB_NAME, 'vault_ventures_mobile');
   const mediaDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-profile-media-'));
   process.env.PROFILE_PHOTO_DIRECTORY = mediaDirectory;
+  process.env.PROFILE_ROLES_DEMO_ENABLED = 'true';
   t.after(async () => {
     for (const name of await fs.readdir(mediaDirectory)) {
       assert.match(name, /^[a-f0-9]{64}$/);
@@ -175,6 +176,34 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
       assert.equal(fields.maxAmount, input.details.maxAmount);
       assert.equal(fields.stagePreference, input.details.stage);
       assert.deepEqual(fields.industries, input.details.industries);
+      const risk = await request('/reference-data/risk_level', undefined, token);
+      assert.equal(risk.status, 200);
+      const preferences = {
+        investorType: 'small_micro', availableAmount: '5000.25', minAmount: '1200.10', maxAmount: '2400.50',
+        industries: [catalogs.industry.at(-1).code], stagePreference: catalogs.business_stage.at(-1).code,
+        riskPreference: risk.payload.data[0].code, locationPreference: 'Dhaka', involvementLevel: 'Advisory',
+      };
+      assert.equal((await update(preferences)).status, 200);
+      for (const invalid of [{ minAmount: '2500' }, { availableAmount: '-1' }, { availableAmount: '10.001' }, { investmentType: 'micro' }]) {
+        assert.equal((await update(invalid)).status, 400);
+      }
+      for (const roleCode of ['founder', 'professional']) {
+        assert.equal((await request('/me/roles', { roleCode }, token)).status, 201);
+        assert.equal((await request('/me/active-role', { roleCode }, token, 'PUT')).status, 200);
+        const { payload: roleProfile } = await request('/me/profile', undefined, token);
+        assert.equal(roleProfile.data.roleCode, roleCode);
+        assert.equal(roleProfile.data.profileFields.availableAmount, undefined);
+        assert.equal((await update({ availableAmount: '200.00' })).status, 400);
+      }
+      assert.equal((await request('/me/active-role', { roleCode: 'investor' }, token, 'PUT')).status, 200);
+      const { payload: afterSwitch } = await request('/me/profile', undefined, token);
+      for (const [key, value] of Object.entries(preferences)) assert.deepEqual(afterSwitch.data.profileFields[key], value, key);
+      const cleared = await update({ industries: [], stagePreference: null, riskPreference: null, locationPreference: null, involvementLevel: null });
+      assert.equal(cleared.status, 200);
+      assert.deepEqual(cleared.payload.data.profileFields.industries, []);
+      for (const key of ['stagePreference', 'riskPreference', 'locationPreference', 'involvementLevel']) {
+        assert.equal(cleared.payload.data.profileFields[key], null, key);
+      }
     } else {
       assert.equal((await update({ primaryIndustryCode: null, relevantExperience: 'Founder only' })).status, 400);
       assert.equal(fields.professionalTitle, input.details.title);

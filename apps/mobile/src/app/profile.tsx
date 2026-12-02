@@ -182,12 +182,20 @@ export default function ProfileScreen() {
         {completion.missing.map((item) => <Text key={item} style={styles.muted}>{item}</Text>)}
       </Section> : <Section title="Profile completion"><Text style={styles.muted}>Profile completion is currently unavailable.</Text></Section>}
 
-      {profile.roleCode === 'investor' ? <Section title="Investment preferences"><View>
+      {profile.roleCode === 'investor' ? <Section title="Investment preferences">
+        <View>
         <Detail label="Investor category" value={fields?.investorType === 'large' ? 'Large' : fields?.investorType === 'small_micro' ? 'Small / Micro' : 'Not set'} />
-        <Detail label="Available amount" value={money(fields?.availableAmount)} /><Detail label="Preferred range" value={`${money(fields?.minAmount)} – ${money(fields?.maxAmount)}`} />
-        <Detail label="Location" value={fields?.locationPreference || 'Not set'} /><Detail label="Involvement" value={fields?.involvementLevel || 'Not set'} />
+        <Detail label="Available budget" value={money(fields?.availableAmount)} />
+        <Detail label="Minimum investment" value={money(fields?.minAmount)} />
+        <Detail label="Maximum investment" value={money(fields?.maxAmount)} />
+        </View><View>
+        <Detail label="Investment location" value={fields?.locationPreference || 'No preference set'} /><Detail label="Involvement" value={fields?.involvementLevel || 'No preference set'} />
         <Detail label="Industries" value={fields?.industries?.length ? fields.industries.map(readable).join(', ') : 'Not set'} /><Detail label="Business stage" value={fields?.stagePreference ? readable(fields.stagePreference) : 'No preference set'} /><Detail label="Risk preference" value={fields?.riskPreference ? readable(fields.riskPreference) : 'No preference set'} />
-      </View></Section> : null}
+        </View>
+        <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'investor' } })}>
+          <Text style={styles.backText}>Edit investment preferences</Text>
+        </Pressable>
+      </Section> : null}
 
       {profile.roleCode === 'professional' ? <>
         <Section title="Availability & compensation"><View><Detail label="Availability" value={fields?.availabilityHoursPerWeek != null ? `${fields.availabilityHoursPerWeek} hours per week` : 'Not set'} /><Detail label="Available from" value={fields?.availableFrom || 'Not set'} /><Detail label="Compensation" value={fields?.compensationType ? readable(fields.compensationType) : 'Not set'} /><Detail label="Range" value={`${money(fields?.compensationMin)} – ${money(fields?.compensationMax)}`} /><Detail label="Equity" value={fields?.equityPct ? `${fields.equityPct}%` : 'Not set'} /></View></Section>

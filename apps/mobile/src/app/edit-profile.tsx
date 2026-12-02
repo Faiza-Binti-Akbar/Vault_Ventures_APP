@@ -27,6 +27,7 @@ export default function EditProfileScreen() {
   const [catalogs, setCatalogs] = useState<Record<string, CatalogEntry[]>>();
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
+  const [catalogRetry, setCatalogRetry] = useState(0);
   const [selections, setSelections] = useState<Partial<ProfileFields>>({});
   const [personalDirty, setPersonalDirty] = useState(false);
   const [roleDirty, setRoleDirty] = useState(false);
@@ -106,7 +107,7 @@ export default function EditProfileScreen() {
       .catch((issue: Error) => { if (active) setCatalogError(issue.message); })
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
-  }, [accountId, authenticatedFetch, personalOnly, roleCode]);
+  }, [accountId, authenticatedFetch, catalogRetry, personalOnly, roleCode]);
 
   usePreventRemove(hasUnsavedChanges && Boolean(accountId), ({ repeat }) => {
     if (saving) {
@@ -223,12 +224,16 @@ export default function EditProfileScreen() {
   </AuthShell>;
 
   const founderOnly = section === 'founder' && roleCode === 'founder';
-  return <AuthShell compact title={founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'} subtitle={founderOnly ? 'Update your industry and professional experience.' : personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
+  const investorOnly = section === 'investor' && roleCode === 'investor';
+  const roleOnly = founderOnly || investorOnly;
+  return <AuthShell compact
+    title={investorOnly ? 'Investment preferences' : founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'}
+    subtitle={investorOnly ? 'Set your budget and the kinds of businesses you want to explore.' : founderOnly ? 'Update your industry and professional experience.' : personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
     {loading ? <ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /> : null}
     {error ? <Notice tone="error" title={profile ? 'Changes could not be saved' : 'Profile unavailable'} message={error} /> : null}
     {!loading && !profile && error ? <Button label="Try again" variant="secondary" onPress={() => void loadProfile()} /> : null}
     {!loading && profile ? <View style={styles.form}>
-      {!founderOnly ? <>
+      {!roleOnly ? <>
       {!personalOnly ? <>
         <ProfilePhoto key={accountId ?? 'no-account'} editable />
         <ProfilePhoto key={`cover-${accountId ?? 'no-account'}`} kind="cover" editable />
@@ -241,24 +246,30 @@ export default function EditProfileScreen() {
       </> : null}
       {!personalOnly ? <>
       {profile.roleCode === 'investor' ? <>
-        <Choice label="Investor type" disabled={saving} error={fieldErrors.investorType} value={form.investorType} options={[['large', 'Large'], ['small_micro', 'Small / Micro']]} onChange={(v) => set('investorType', v)} />
-        {money('availableAmount', 'Available amount')}
-        {money('minAmount', 'Minimum amount')}
-        {money('maxAmount', 'Maximum amount')}
-        <FormField label="Location preference" editable={!saving} value={form.locationPreference} error={fieldErrors.locationPreference} onChangeText={(v) => set('locationPreference', v)} />
+        <Choice label="Investor category" disabled={saving} error={fieldErrors.investorType} value={form.investorType} options={[['large', 'Large'], ['small_micro', 'Small / Micro']]} onChange={(v) => set('investorType', v)} />
+        <Text accessibilityRole="header" style={styles.section}>Investment budget</Text>
+        {money('availableAmount', 'Available budget')}
+        {money('minAmount', 'Minimum investment')}
+        {money('maxAmount', 'Maximum investment')}
+        <Text accessibilityRole="header" style={styles.section}>Investment focus</Text>
+        <FormField label="Preferred investment location" editable={!saving} value={form.locationPreference} error={fieldErrors.locationPreference} onChangeText={(v) => set('locationPreference', v)} />
         <FormField label="Involvement level" editable={!saving} value={form.involvementLevel} error={fieldErrors.involvementLevel} onChangeText={(v) => set('involvementLevel', v)} />
         {catalogs ? <>
           <Text style={styles.section}>Preferred industries</Text>
-          {catalogs.industry?.map(({code, label}) => {
+          <View style={styles.choiceRow}>{catalogs.industry?.map(({code, label}) => {
             const current = selections.industries ?? profile.profileFields.industries ?? [];
             const selected = current.includes(code);
-            return <Button key={code} label={selected ? `Remove ${label}` : `Add ${label}`} variant="secondary" disabled={saving}
+            return <Pressable key={code} accessibilityRole="checkbox" accessibilityLabel={label}
+              accessibilityState={{ checked: selected, disabled: saving }} disabled={saving}
+              style={[styles.choiceButton, selected && styles.choiceSelected, saving && styles.choiceDisabled]}
               onPress={() => updateSelections((value) => {
                 const industries = value.industries ?? profile.profileFields.industries ?? [];
                 const alreadySelected = industries.includes(code);
                 return { ...value, industries: alreadySelected ? industries.filter((item) => item !== code) : [...industries, code] };
-              })} />;
-          })}
+              })}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{selected ? '✓ ' : ''}{label}</Text></Pressable>;
+          })}</View>
+          {(selections.industries ?? profile.profileFields.industries ?? []).length > 0
+            ? <Button label="Clear industry preferences" variant="ghost" disabled={saving} onPress={() => updateSelections((value) => ({ ...value, industries: [] }))} /> : null}
           {fieldErrors.industries ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{fieldErrors.industries}</Text> : null}
           <Choice label="Business stage" disabled={saving} error={fieldErrors.stagePreference} value={selections.stagePreference === undefined ? profile.profileFields.stagePreference ?? '' : selections.stagePreference ?? ''}
             options={[['', 'No preference'], ...(catalogs.business_stage ?? []).map(({ code, label }): [string, string] => [code, label])]} onChange={(code) => { if (!saving) updateSelections((value) => ({ ...value, stagePreference: code || null })); }} />
@@ -328,12 +339,19 @@ export default function EditProfileScreen() {
           setSavedSection(undefined);
         }} variant="secondary" />
       </> : null}
-      {catalogError ? <Notice tone="error" title="Reference lists unavailable" message={catalogError} /> : null}
-      <Button label={founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && founderOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />
+      {catalogError ? <>
+        <Notice tone="error" title="Reference lists unavailable" message={catalogError} />
+        <Button label="Retry loading preferences" variant="ghost" disabled={saving} onPress={() => {
+          setCatalogError('');
+          setCatalogLoading(true);
+          setCatalogRetry((value) => value + 1);
+        }} />
+      </> : null}
+      <Button label={investorOnly ? 'Save investment preferences' : founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && roleOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />
       </> : null}
       {savedSection ? <Text accessibilityLiveRegion="polite">{savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
     </View> : null}
-    <Button label="Back to profile" disabled={saving} onPress={() => (personalOnly || founderOnly) && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
+    <Button label="Back to profile" disabled={saving} onPress={() => (personalOnly || roleOnly) && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
   </AuthShell>;
 }
 

@@ -211,3 +211,13 @@ Founder occupation uses the existing headline editor. The Founder background edi
 - [ ] Check discard, catalog load failure, large text and screen-reader behavior. Switch roles and confirm Founder background stays on the Founder profile.
 
 The owner authorized progression from Step 02.3 to Step 02.4. The physical-device checks above remain pending.
+
+### Step 02.4 Investor Profile
+
+The Investor editor uses the existing category, BDT budget and range, industry, stage, risk, location and involvement fields. The existing About bio remains available for free-text investment interests. No separate thesis field is specified. Investment type preference remains pending under G-09 / DEC-006 and PRO-003. Category-specific ticket bands remain unresolved under CONF-04. Portfolio, recommendations and AI matching retain their separate phase scopes.
+
+- [ ] On a physical device, confirm signup values, change category, budget and range, and verify that invalid amounts show field errors without saving.
+- [ ] Select and clear industry, stage and risk preferences. Edit investment location and involvement, save, relaunch and verify the values.
+- [ ] Switch between enrolled roles, then return to Investor and confirm the saved preferences. Check discard, catalog retry, keyboard, large text and screen-reader behavior.
+
+The owner authorized progression from Step 02.4 to Step 02.5. The physical-device checks and Investor decisions recorded above remain pending.
