@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
@@ -40,11 +40,13 @@ export default function ProfileScreen() {
   const [reload, setReload] = useState(0);
   const [focused, setFocused] = useState(false);
   const [showRoles, setShowRoles] = useState(false);
+  const [projectLinkError, setProjectLinkError] = useState(false);
   const accountId = account?.accountId;
 
   useFocusEffect(useCallback(() => {
     setFocused(true); setRoles(undefined); setRolesUnavailable(false); setCanManage(false);
     setLoading(true); setError(''); setProfile(undefined); setRoleError('');
+    setProjectLinkError(false);
     if (!accountId) { setError('Sign in to view your profile.'); setLoading(false); }
     return () => setFocused(false);
   }, [accountId]));
@@ -217,7 +219,42 @@ export default function ProfileScreen() {
       </> : null}
 
       {profile.roleCode !== 'investor' ? <Section title={profile.roleCode === 'founder' ? 'Prior experience' : 'Experience'}>
-        {fields?.experiences?.length ? fields.experiences.map((experience, index) => <View key={`${experience.roleTitle}-${index}`} style={styles.experience}><View style={styles.timelineDot} /><View style={styles.experienceCopy}><Text style={styles.experienceTitle}>{experience.roleTitle}</Text>{experience.organisation ? <Text style={styles.muted}>{experience.organisation}</Text> : null}{experience.durationMonths != null ? <Text style={styles.muted}>{experience.durationMonths} months</Text> : null}{profile.roleCode === 'founder' ? <Text style={styles.muted}>Industry: {experience.industryCode ? readable(experience.industryCode) : 'Not set'}</Text> : null}</View></View>) : <Text style={styles.empty}>No experience added yet.</Text>}
+        {fields?.experiences?.length ? fields.experiences.map((experience, index) => {
+          const dates = [experience.startDate, experience.current ? 'Present' : experience.endDate].filter(Boolean).join(' – ');
+          const metadata = [dates, experience.durationMonths != null ? `${experience.durationMonths} months` : '', experience.industryCode ? readable(experience.industryCode) : ''].filter(Boolean).join(' · ');
+          return <View key={`${experience.roleTitle}-${index}`} style={styles.experience}>
+            <View style={styles.timelineDot} />
+            <View style={styles.experienceCopy}>
+              <Text style={styles.experienceTitle}>{experience.roleTitle}</Text>
+              {experience.organisation ? <Text style={styles.muted}>{experience.organisation}</Text> : null}
+              {metadata ? <Text style={styles.muted}>{metadata}</Text> : null}
+              {experience.description ? <Text style={styles.bio}>{experience.description}</Text> : null}
+            </View>
+          </View>;
+        }) : <Text style={styles.empty}>No experience added yet.</Text>}
+        <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'experience' } })}>
+          <Text style={styles.backText}>{fields?.experiences?.length ? 'Edit experience' : 'Add experience'}</Text>
+        </Pressable>
+      </Section> : null}
+      {profile.roleCode !== 'investor' && fields?.projects ? <Section title="Professional portfolio">
+        {fields.projects.length ? fields.projects.map((project, index) => <View key={`${project.title}-${index}`} style={styles.detailProject}>
+          <Text style={styles.experienceTitle}>{project.title}</Text>
+          <Text style={styles.muted}>{project.contribution}{project.year ? ` · ${project.year}` : ''}</Text>
+          {project.description ? <Text style={styles.bio}>{project.description}</Text> : null}
+          {project.skillCodes?.length ? <View style={styles.tags}>{project.skillCodes.map((code) =>
+            <Text key={code} style={styles.badge}>{readable(code)}</Text>)}</View> : null}
+          {project.url && /^https?:\/\/[^\s\\]+$/i.test(project.url) ? <Pressable accessibilityRole="link"
+            accessibilityLabel={`Open project link for ${project.title}`} style={styles.photoEdit} onPress={() => {
+              setProjectLinkError(false);
+              void Linking.openURL(project.url as string).catch(() => setProjectLinkError(true));
+            }}>
+            <Text style={styles.backText}>Open project link ↗</Text>
+          </Pressable> : null}
+        </View>) : <Text style={styles.empty}>No projects added yet.</Text>}
+        {projectLinkError ? <Notice tone="error" title="Project link unavailable" message="Try opening the link again." /> : null}
+        <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'projects' } })}>
+          <Text style={styles.backText}>{fields.projects.length ? 'Edit projects' : 'Add a project'}</Text>
+        </Pressable>
       </Section> : null}
     </> : null}
     </ScrollView>
@@ -239,6 +276,7 @@ const styles = StyleSheet.create({
   photoEdit: { minHeight: 44, justifyContent: 'center' },
   trust: { paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   contact: { gap: 4 },
+  detailProject: { gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 12 },
   identity: { paddingHorizontal: 20, paddingTop: 8 },
   name: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }, headline: { color: colors.ink, fontSize: 15, fontWeight: '600', marginTop: 4 }, location: { color: colors.inkMuted, fontSize: 14, marginTop: 7 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 }, badge: { backgroundColor: colors.cream, borderRadius: radius.pill, color: colors.ink, fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 6 }, activeBadge: { backgroundColor: colors.evergreen, color: colors.white },

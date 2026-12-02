@@ -7,19 +7,27 @@ const REQUIRED_PROFILE_MIGRATION = '20261129120000_founder_experience_industry';
 const CATALOG_MIGRATION = '20261128120000_participant_profile_catalog_schema';
 const SIGNUP_PROFILE_MIGRATION = '20261129130000_participant_signup_profile';
 const INVESTOR_HEADLINE_MIGRATION = '20261202120000_investor_profile_headline';
+const PORTFOLIO_MIGRATION = '20261202130000_participant_experience_portfolio';
 
 const PROFILE_TABLE = {
   founder: 'founder_profiles', investor: 'investor_profiles', professional: 'professional_profiles',
 };
 
-async function saveExperiences(connection, role, profileId, experiences) {
+const expandedColumns = {
+  organisation: 'organisation', industryCode: 'industry_entry_id', startDate: 'started_on',
+  endDate: 'ended_on', current: 'is_current', description: 'description',
+};
+
+async function saveExperiences(connection, role, profileId, experiences, expanded = false) {
   const table = role === 'founder' ? 'founder_experiences' : 'professional_experiences';
   const ownerColumn = role === 'founder' ? 'founder_profile_id' : 'professional_profile_id';
   const columns = role === 'founder'
     ? ['role_title', 'duration_months', 'industry_entry_id']
     : ['role_title', 'duration_months', 'organisation'];
   const [existing] = await connection.execute(
-    `SELECT id, sort_order, ${columns.join(', ')} FROM ${table}
+    `SELECT id, sort_order, ${columns.join(', ')}${expanded
+      ? ", DATE_FORMAT(started_on, '%Y-%m-%d') AS started_on, DATE_FORMAT(ended_on, '%Y-%m-%d') AS ended_on, is_current"
+      : ''} FROM ${table}
      WHERE ${ownerColumn} = ? ORDER BY sort_order, id FOR UPDATE`, [profileId],
   );
   const remaining = [...existing];
@@ -27,22 +35,68 @@ async function saveExperiences(connection, role, profileId, experiences) {
     const values = [item.roleTitle.trim(), item.durationMonths ?? null];
     if (role === 'professional') values.push(item.organisation?.trim() || null);
     else values.push(await entryId(connection, 'industry', item.industryCode.trim().toLowerCase(), `experiences[${index}].industryCode`));
+    const extras = {};
+    if (expanded) for (const [key, column] of Object.entries(expandedColumns)) {
+      if (columns.includes(column) || !Object.hasOwn(item, key)) continue;
+      extras[column] = key === 'industryCode' && item[key]
+        ? await entryId(connection, 'industry', item[key].trim().toLowerCase(), `experiences[${index}].industryCode`)
+        : key === 'current' ? Number(item[key]) : item[key]?.trim() || null;
+    }
     const match = remaining.findIndex((row) => columns.every((column, i) => row[column] === values[i]));
     if (match >= 0) {
       const [row] = remaining.splice(match, 1);
-      if (row.sort_order !== index) await connection.execute(
+      const candidate = { ...row, ...extras };
+      if (candidate.ended_on && (candidate.is_current || (candidate.started_on && candidate.started_on > candidate.ended_on))) {
+        throw new ApiError(400, 'VALIDATION_FAILED', 'Invalid experience dates.', [{
+          field: `experiences[${index}].endDate`, message: 'End date cannot precede the start or be set for a current role.',
+        }]);
+      }
+      if (Object.keys(extras).length) await connection.execute(
+        `UPDATE ${table} SET sort_order = ?, ${Object.keys(extras).map((column) => `${column} = ?`).join(', ')} WHERE id = ? AND ${ownerColumn} = ?`,
+        [index, ...Object.values(extras), row.id, profileId],
+      );
+      else if (row.sort_order !== index) await connection.execute(
         `UPDATE ${table} SET sort_order = ? WHERE id = ? AND ${ownerColumn} = ?`, [index, row.id, profileId],
       );
     } else {
-      const placeholders = columns.map(() => '?').join(', ');
+      const allColumns = [...columns, ...Object.keys(extras)];
+      const placeholders = allColumns.map(() => '?').join(', ');
       await connection.execute(
-        `INSERT INTO ${table} (${ownerColumn}, ${columns.join(', ')}, sort_order)
-         VALUES (?, ${placeholders}, ?)`, [profileId, ...values, index],
+        `INSERT INTO ${table} (${ownerColumn}, ${allColumns.join(', ')}, sort_order)
+         VALUES (?, ${placeholders}, ?)`, [profileId, ...values, ...Object.values(extras), index],
       );
     }
   }
   for (const row of remaining) {
     await connection.execute(`DELETE FROM ${table} WHERE id = ? AND ${ownerColumn} = ?`, [row.id, profileId]);
+  }
+}
+
+async function readProjects(connection, accountRoleId) {
+  const [rows] = await connection.execute(`SELECT p.id, p.title, p.contribution, p.project_year AS year,
+    p.description, p.external_url AS url, e.value_code AS skill
+    FROM participant_projects p LEFT JOIN participant_project_skills s ON s.project_id = p.id
+    LEFT JOIN reference_list_entries e ON e.id = s.skill_entry_id
+    WHERE p.account_role_id = ? ORDER BY p.sort_order, p.id, e.sort_order, e.id`, [accountRoleId]);
+  const projects = new Map();
+  for (const { id, skill, ...data } of rows) {
+    if (!projects.has(id)) projects.set(id, { ...data, skillCodes: [] });
+    if (skill) projects.get(id).skillCodes.push(skill);
+  }
+  return [...projects.values()];
+}
+
+async function saveProjects(connection, accountRoleId, projects) {
+  await connection.execute('DELETE FROM participant_projects WHERE account_role_id = ?', [accountRoleId]);
+  for (const [index, item] of projects.entries()) {
+    const [result] = await connection.execute(`INSERT INTO participant_projects
+      (account_role_id, title, contribution, project_year, description, external_url, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`, [accountRoleId, item.title.trim(), item.contribution.trim(),
+      item.year ?? null, item.description?.trim() || null, item.url?.trim() || null, index]);
+    for (const code of item.skillCodes ?? []) {
+      const skillId = await entryId(connection, 'skill', code, `projects[${index}].skillCodes`);
+      await connection.execute('INSERT INTO participant_project_skills (project_id, skill_entry_id) VALUES (?, ?)', [result.insertId, skillId]);
+    }
   }
 }
 
@@ -94,13 +148,22 @@ class MySqlProfileRepository {
     );
     const [profileRows] = await this.pool.execute(`SELECT * FROM ${table} WHERE account_role_id = ? LIMIT 1`, [accountRoleId]);
     const profile = profileRows[0] ?? null;
+    const [portfolioVersions] = role !== 'investor'
+      ? await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ?', [PORTFOLIO_MIGRATION])
+      : [[]];
+    const expanded = portfolioVersions.length > 0;
     let experienceRows = [];
-    if (profile && role === 'founder') [experienceRows] = await this.pool.execute(`SELECT x.role_title, x.duration_months, e.value_code AS industry_code
+    if (profile && role === 'founder') [experienceRows] = await this.pool.execute(`SELECT x.*, e.value_code AS industry_code
       FROM founder_experiences x LEFT JOIN reference_list_entries e ON e.id = x.industry_entry_id
       WHERE x.founder_profile_id = ? ORDER BY x.sort_order, x.id`, [profile.id]);
-    if (profile && role === 'professional') [experienceRows] = await this.pool.execute('SELECT role_title, organisation, duration_months FROM professional_experiences WHERE professional_profile_id = ? ORDER BY sort_order, id', [profile.id]);
+    if (profile && role === 'professional') [experienceRows] = await this.pool.execute(expanded
+      ? `SELECT x.*, e.value_code AS industry_code FROM professional_experiences x
+          LEFT JOIN reference_list_entries e ON e.id = x.industry_entry_id
+          WHERE x.professional_profile_id = ? ORDER BY x.sort_order, x.id`
+      : 'SELECT role_title, organisation, duration_months FROM professional_experiences WHERE professional_profile_id = ? ORDER BY sort_order, id', [profile.id]);
     const selections = profile && role !== 'founder' && await this.catalogReady()
       ? await readSelections(this.pool, role, profile) : {};
+    if (expanded) selections.projects = await readProjects(this.pool, accountRoleId);
     if (signupReady) {
       selections.phone = accountRows[0]?.phone_e164 ?? null;
       selections.phoneVerified = Boolean(selections.phone && accountRows[0]?.phone_verified_at);
@@ -130,6 +193,14 @@ class MySqlProfileRepository {
     const connection = await this.pool.getConnection();
     try {
       await connection.beginTransaction();
+      let expanded = false;
+      if (input.experiences || input.projects) {
+        const [versions] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [PORTFOLIO_MIGRATION]);
+        expanded = versions.length > 0;
+        const needsExpansion = input.projects || input.experiences?.some((item) =>
+          Object.keys(expandedColumns).some((key) => key !== (role === 'founder' ? 'industryCode' : 'organisation') && Object.hasOwn(item, key)));
+        if (needsExpansion && !expanded) throw new ApiError(503, 'PROFILE_SCHEMA_REQUIRED', 'Experience and project changes require the current profile schema.');
+      }
       if (checkActive) {
         await connection.execute('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [accountDbId]);
         const [active] = resolveRole(await accountRoles(connection, accountDbId, true));
@@ -168,7 +239,7 @@ class MySqlProfileRepository {
           await connection.execute('UPDATE founder_profiles SET relevant_experience = ? WHERE id = ?', [input.relevantExperience?.trim() || null, profileId]);
         }
         if (Object.hasOwn(input, 'experiences')) {
-          await saveExperiences(connection, role, profileId, input.experiences);
+          await saveExperiences(connection, role, profileId, input.experiences, expanded);
         }
       } else if (role === 'investor') {
         const fields = ['bio', 'investorType', 'availableAmount', 'minAmount', 'maxAmount', 'locationPreference', 'involvementLevel'];
@@ -186,7 +257,7 @@ class MySqlProfileRepository {
         for (const field of fields) if (Object.hasOwn(input, field)) await connection.execute(`UPDATE professional_profiles SET ${columns[field]} = ? WHERE account_role_id = ?`, [typeof input[field] === 'string' ? input[field].trim() || null : input[field], accountRoleId]);
         [[{ id: profileId }]] = await connection.execute('SELECT id FROM professional_profiles WHERE account_role_id = ?', [accountRoleId]);
         if (Object.hasOwn(input, 'experiences')) {
-          await saveExperiences(connection, role, profileId, input.experiences);
+          await saveExperiences(connection, role, profileId, input.experiences, expanded);
         }
       }
       if (writesHeadline) {
@@ -197,6 +268,7 @@ class MySqlProfileRepository {
         if (!profileId) [[{ id: profileId }]] = await connection.execute('SELECT id FROM investor_profiles WHERE account_role_id = ?', [accountRoleId]);
         await writeSelections(connection, role, profileId, input);
       }
+      if (input.projects) await saveProjects(connection, accountRoleId, input.projects);
       await connection.commit();
     } catch (error) {
       await connection.rollback();

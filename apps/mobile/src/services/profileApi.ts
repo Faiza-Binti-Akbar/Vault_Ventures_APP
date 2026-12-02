@@ -1,4 +1,12 @@
-export type Experience = { roleTitle: string; organisation?: string | null; durationMonths?: number | null; industryCode?: string | null };
+export type Experience = {
+  roleTitle: string; organisation?: string | null; durationMonths?: number | null;
+  industryCode?: string | null; startDate?: string | null; endDate?: string | null;
+  current?: boolean; description?: string | null;
+};
+export type Project = {
+  title: string; contribution: string; year?: number | null;
+  description?: string | null; skillCodes?: string[]; url?: string | null;
+};
 export type ProfileFields = {
   displayName: string | null;
   headline?: string | null;
@@ -15,6 +23,7 @@ export type ProfileFields = {
   primarySkillCodes?: string[];
   bio: string | null;
   experiences?: Experience[];
+  projects?: Project[];
   investorType?: 'large' | 'small_micro' | null;
   availableAmount?: string | null;
   minAmount?: string | null;

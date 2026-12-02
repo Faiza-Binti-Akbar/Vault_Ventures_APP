@@ -112,6 +112,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   const [[rollback]] = await pool.execute('SELECT COUNT(*) AS total FROM accounts WHERE email = ?', [founder.email]);
   assert.equal(Number(rollback.total), 0);
   let originalProfessionalSession;
+  let founderToken;
   for (const input of [founder, investor, professional]) {
     const result = await request('/auth/register', input);
     assert.equal(result.status, 201, JSON.stringify(result.payload.error ?? {}));
@@ -133,7 +134,74 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
     assert.equal(fields.location, input.details.location);
     assert.equal(fields.headline, input === founder ? input.details.occupation : input === professional ? input.details.title : null);
     const token = login.payload.data.accessToken;
+    if (input === founder) founderToken = token;
     const update = (body) => request('/me/profile', body, token, 'PATCH');
+    if (input !== investor) {
+      const entry = (roleTitle, durationMonths) => ({
+        roleTitle, durationMonths,
+        ...(input === founder ? { industryCode: input.details.industry } : { organisation: 'Experience fixture' }),
+      });
+      const first = entry('First role', 12);
+      const second = entry('Second role', 6);
+      assert.equal((await update({ experiences: [first, second] })).status, 200);
+      const expanded = { ...first, organisation: 'Experience fixture', industryCode: catalogs.industry[0].code,
+        startDate: '2021-01-01', endDate: '2022-01-01', description: 'Fixture responsibilities' };
+      assert.equal((await update({ experiences: [expanded, second] })).status, 200);
+      const expandedRead = await request('/me/profile', undefined, token);
+      assert.deepEqual(expandedRead.payload.data.profileFields.experiences[0], expanded);
+      for (const invalid of [{ ...expanded, current: true }, { ...expanded, endDate: '2020-01-01' }, { ...expanded, startDate: '2021-02-29' }]) {
+        assert.equal((await update({ experiences: [invalid] })).status, 400);
+      }
+      assert.equal((await update({ experiences: [second, first] })).status, 200);
+      const legacyReorder = await request('/me/profile', undefined, token);
+      assert.deepEqual(legacyReorder.payload.data.profileFields.experiences, [second, expanded]);
+      const current = await update({ experiences: [{ ...expanded, current: true, endDate: null }, second] });
+      assert.equal(current.status, 200);
+      assert.equal(current.payload.data.profileFields.experiences[0].current, true);
+      assert.equal(current.payload.data.profileFields.experiences[0].endDate, undefined);
+      assert.equal((await update({ experiences: [second, { ...first, roleTitle: 'Edited role' }] })).status, 200);
+      assert.equal((await update({ experiences: [{ ...second, durationMonths: -1 }] })).status, 400);
+      const reloaded = await request('/me/profile', undefined, token);
+      assert.deepEqual(reloaded.payload.data.profileFields.experiences, [second, { ...first, roleTitle: 'Edited role' }]);
+      const removed = await update({ experiences: [second] });
+      assert.equal(removed.status, 200);
+      assert.deepEqual(removed.payload.data.profileFields.experiences, [second]);
+      assert.equal((await update({ experiences: fields.experiences })).status, 200);
+      const project = { title: 'Fixture project', contribution: 'Research lead', year: 2024,
+        description: 'Project fixture', url: 'https://example.test/project', skillCodes: [catalogs.skill[0].code] };
+      const other = { ...project, title: 'Second fixture project' };
+      assert.equal((await update({ projects: [project, other] })).status, 200);
+      const edited = { ...project, title: 'Edited fixture project' };
+      assert.equal((await update({ projects: [other, edited] })).status, 200);
+      for (const url of ['javascript:alert(1)', 'https://user:password@example.test/', 'https:///']) {
+        assert.equal((await update({ projects: [{ ...project, url }] })).status, 400);
+      }
+      assert.equal((await update({ projects: [{ ...project, skillCodes: ['missing_fixture_skill'] }] })).status, 400);
+      const projects = await request('/me/profile', undefined, token);
+      assert.deepEqual(projects.payload.data.profileFields.projects, [other, edited]);
+      if (input === founder) {
+        assert.equal((await request('/me/roles', { roleCode: 'professional' }, token)).status, 201);
+        assert.equal((await request('/me/active-role', { roleCode: 'professional' }, token, 'PUT')).status, 200);
+        const separateRole = await request('/me/profile', undefined, token);
+        assert.deepEqual(separateRole.payload.data.profileFields.projects, []);
+        assert.deepEqual(separateRole.payload.data.profileFields.experiences, []);
+        assert.equal((await request('/me/active-role', { roleCode: 'founder' }, token, 'PUT')).status, 200);
+        assert.deepEqual((await request('/me/profile', undefined, token)).payload.data.profileFields.projects, [other, edited]);
+      }
+      assert.equal((await update({ projects: [edited] })).status, 200);
+      assert.deepEqual((await request('/me/profile', undefined, token)).payload.data.profileFields.projects, [edited]);
+      assert.equal((await update({ projects: [] })).status, 200);
+      if (input === professional) {
+        assert.equal((await update({ projects: [edited], experiences: [expanded] })).status, 200);
+        const otherAccount = await request('/me/profile', undefined, founderToken);
+        assert.equal(otherAccount.status, 200);
+        assert.deepEqual(otherAccount.payload.data.profileFields.projects, []);
+        assert.deepEqual(otherAccount.payload.data.profileFields.experiences, []);
+      }
+    } else {
+      assert.equal((await update({ experiences: [] })).status, 400);
+      assert.equal((await update({ projects: [] })).status, 400);
+    }
     assert.equal((await update({ phone: '+12025550111', phoneVerified: true })).status, 400);
     assert.equal((await update({ displayName: ' ' })).status, 400);
     assert.equal((await update({ headline: 'h'.repeat(121), location: 'l'.repeat(161) })).status, 400);
@@ -487,6 +555,9 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.equal(fresh.status, 200);
   const preserved = await request('/me/profile', undefined, fresh.payload.data.accessToken);
   assert.equal(preserved.payload.data.profileFields.displayName, professional.details.name);
+  assert.equal(preserved.payload.data.profileFields.projects[0].title, 'Edited fixture project');
+  assert.equal(preserved.payload.data.profileFields.experiences[0].startDate, '2021-01-01');
+  assert.equal(preserved.payload.data.profileFields.experiences[0].durationMonths, 12);
   assert.equal((await request('/auth/me', undefined, token)).status, 200);
 
   const secondDevice = await request('/auth/login', { email: professional.email, password: newPassword });

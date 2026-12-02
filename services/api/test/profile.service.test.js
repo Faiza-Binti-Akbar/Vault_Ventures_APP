@@ -60,6 +60,7 @@ test('experience edits preserve matching rows and scope changed rows to the owni
     const connection = {
       async beginTransaction() {},
       async execute(sql, args) {
+        if (sql.startsWith('SELECT version FROM schema_migrations')) return [[]];
         if (sql.startsWith('SELECT compensation')) return [[{}]];
         if (sql.startsWith('SELECT id FROM reference_list_entries')) return [[{ id: 17 }]];
         if (sql.startsWith('SELECT id FROM')) return [[{ id: 30 }]];

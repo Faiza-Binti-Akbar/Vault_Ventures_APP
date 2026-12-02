@@ -121,6 +121,8 @@ Step 02.3 Founder Profile exposes `primaryIndustryCode` and the existing `signup
 
 Step 02.5 Professional Profile exposes and accepts `primarySkillCodes` and `experienceLevel` on the existing owner-only GET/PATCH contract. Primary codes use the signup skill references and an empty list clears the selection. Overall experience uses the existing signup level catalog and null clears it. Per-skill proficiency remains independently editable through `skills`.
 
+Step 02.6 expands Founder and Skilled Professional `experiences` with `organisation`, `industryCode`, `startDate`, `endDate`, `current` and `description`. Dates use YYYY-MM-DD. A current entry cannot have an end date, and an end date cannot precede a supplied start date. Legacy `durationMonths` stays independent. Owner-only `projects` entries contain `title`, `contribution`, optional `year`, `description`, `skillCodes` and HTTP/HTTPS `url` without credentials. Lists are replaced in submitted order only when present. Investor PATCH rejects both lists. No server-side external URL fetch is performed.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.

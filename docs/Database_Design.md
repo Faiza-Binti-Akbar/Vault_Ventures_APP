@@ -358,6 +358,8 @@ Reading guide: every table follows CV-02..CV-10. PK, PID, TS or CT are implied b
 | DB-E015 | professional_skills | Skills with proficiency | BE-USR-007 | R1 | SOURCED | BE-DEC-10 |
 | DB-E016 | professional_experiences | Structured experience | BE-USR-007 | R1 | SOURCED | field lists |
 
+Step 02.6 adds nullable experience details to the existing role tables without backfilling dates or altering month durations. `participant_projects` is keyed to the owning account role, with explicit sort order. `participant_project_skills` references existing skill catalog entries. Both tables are separate from Business and financial portfolio data.
+
 | Table | Columns | Std | FKs | Unique | Class | Ret |
 |---|---|---|---|---|---|---|
 | founder_profiles | account_role_id; bio TEXT? | TS | account_role_id -> account_roles.id | account_role_id | S2 | RET-B |

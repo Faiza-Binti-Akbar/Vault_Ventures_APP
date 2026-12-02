@@ -231,3 +231,15 @@ Professional title uses the existing headline editor. Primary skills and overall
 - [ ] Switch roles and accounts and confirm Professional details stay with the appropriate owner and role.
 
 The owner authorized progression from Step 02.5 to Step 02.6. Physical-device checks and previously recorded unresolved decisions remain pending.
+
+### Step 02.6 Experience, Projects and Portfolio
+
+Founder and Skilled Professional profiles open a dedicated experience editor from the existing timeline. It saves only the ordered experience list. Founder entries retain role, duration and catalog industry. Skilled Professional entries retain role, organisation and duration. Investor profiles have no approved experience editor.
+
+The owner approved the Experience expansion and owner-only professional projects for Founder and Skilled Professional. The experience editor now adds organisation, catalog industry, optional dates, current status and description while retaining legacy months. A separate portfolio editor handles ordered projects, catalog skills and validated HTTP/HTTPS links. Business listings and financial portfolios retain their separate phase scopes.
+
+- [ ] On a physical device, open both experience editor variants. Add, edit, remove and reorder entries. Reload and sign in again to confirm persistence and order.
+- [ ] Verify field errors, discard, keyboard and screen-reader flow, and Founder industry catalog retry. Switch roles and accounts to check experience isolation.
+- [ ] Add, edit, reorder and remove projects, then relaunch and sign in again. Check the skill picker, invalid links, opening a valid HTTP/HTTPS link, and role/account isolation.
+
+The owner authorized progression from Step 02.6 to Step 02.7. Outstanding physical-device checks and unresolved decisions remain pending.

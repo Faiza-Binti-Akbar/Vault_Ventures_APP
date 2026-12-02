@@ -10,8 +10,10 @@ import { ProfilePhoto } from '../components/ProfilePhoto';
 import { getMyProfile, getProfileCatalog, updateMyProfile, type CatalogEntry, type ParticipantProfile, type ProfileFields } from '../services/profileApi';
 import { colors, radius } from '../theme';
 
-type ExperienceForm = { roleTitle: string; organisation: string; durationMonths: string; industryCode: string };
-const emptyExperience = (): ExperienceForm => ({ roleTitle: '', organisation: '', durationMonths: '', industryCode: '' });
+type ExperienceForm = { roleTitle: string; organisation: string; durationMonths: string; industryCode: string; startDate: string; endDate: string; current: boolean; description: string };
+const emptyExperience = (): ExperienceForm => ({ roleTitle: '', organisation: '', durationMonths: '', industryCode: '', startDate: '', endDate: '', current: false, description: '' });
+type ProjectForm = { title: string; contribution: string; year: string; description: string; url: string; skillCodes: string[] };
+const emptyProject = (): ProjectForm => ({ title: '', contribution: '', year: '', description: '', url: '', skillCodes: [] });
 
 export default function EditProfileScreen() {
   const { media, section } = useLocalSearchParams<{ media?: string; section?: string }>();
@@ -21,6 +23,7 @@ export default function EditProfileScreen() {
   const [profile, setProfile] = useState<ParticipantProfile>();
   const [form, setForm] = useState<Record<string, string>>({});
   const [experienceForms, setExperienceForms] = useState<ExperienceForm[]>([]);
+  const [projectForms, setProjectForms] = useState<ProjectForm[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedSection, setSavedSection] = useState<'personal' | 'role'>();
@@ -37,6 +40,10 @@ export default function EditProfileScreen() {
   const accountId = account?.accountId;
   const hasUnsavedChanges = personalDirty || roleDirty;
   const roleCode = profile?.roleCode;
+  const experienceOnly = section === 'experience';
+  const projectOnly = section === 'projects';
+  const activityOnly = experienceOnly || projectOnly;
+  const supportsExperience = roleCode === 'founder' || roleCode === 'professional';
 
   const loadProfile = useCallback(async () => {
     if (!accountId) {
@@ -66,7 +73,10 @@ export default function EditProfileScreen() {
       setExperienceForms((f.experiences ?? []).map((item) => ({
         roleTitle: item.roleTitle, organisation: item.organisation ?? '',
         durationMonths: item.durationMonths?.toString() ?? '', industryCode: item.industryCode ?? '',
+        startDate: item.startDate ?? '', endDate: item.endDate ?? '', current: item.current ?? false, description: item.description ?? '',
       })));
+      setProjectForms((f.projects ?? []).map((item) => ({ ...emptyProject(), title: item.title, contribution: item.contribution,
+        year: item.year?.toString() ?? '', description: item.description ?? '', url: item.url ?? '', skillCodes: item.skillCodes ?? [] })));
       setCatalogs(undefined);
       setCatalogError('');
       setCatalogLoading(!personalOnly);
@@ -84,6 +94,7 @@ export default function EditProfileScreen() {
     setProfile(undefined);
     setForm({});
     setExperienceForms([]);
+    setProjectForms([]);
     setSelections({});
     setCatalogs(undefined);
     setCatalogError('');
@@ -100,14 +111,15 @@ export default function EditProfileScreen() {
 
   useEffect(() => {
     if (!roleCode || personalOnly) return;
-    const lists = roleCode === 'founder' ? ['industry'] : roleCode === 'investor' ? ['industry', 'business_stage', 'risk_level'] : ['skill', 'skill_proficiency'];
+    if (activityOnly && !supportsExperience) return;
+    const lists = projectOnly ? ['skill'] : experienceOnly || roleCode === 'founder' ? ['industry'] : roleCode === 'investor' ? ['industry', 'business_stage', 'risk_level'] : ['skill', 'skill_proficiency', 'industry'];
     let active = true;
     void Promise.all(lists.map(async (list) => [list, await getProfileCatalog(authenticatedFetch, list)] as const))
       .then((entries) => { if (active) setCatalogs(Object.fromEntries(entries)); })
       .catch((issue: Error) => { if (active) setCatalogError(issue.message); })
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
-  }, [accountId, authenticatedFetch, catalogRetry, personalOnly, roleCode]);
+  }, [accountId, activityOnly, authenticatedFetch, catalogRetry, experienceOnly, personalOnly, projectOnly, roleCode, supportsExperience]);
 
   usePreventRemove(hasUnsavedChanges && Boolean(accountId), ({ repeat }) => {
     if (saving) {
@@ -143,9 +155,10 @@ export default function EditProfileScreen() {
   const money = (key: string, label: string) => (
     <MoneyField label={label} value={form[key]} error={fieldErrors[key]} disabled={saving} onChange={(value) => set(key, value)} />
   );
-  const setExperience = (index: number, key: keyof ExperienceForm, value: string) => {
+  const setExperience = <K extends keyof ExperienceForm>(index: number, key: K, value: ExperienceForm[K]) => {
     if (saving) return;
-    setExperienceForms((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item));
+    setExperienceForms((current) => current.map((item, itemIndex) => itemIndex === index
+      ? { ...item, [key]: value, ...(key === 'current' && value === true ? { endDate: '' } : {}) } : item));
     setFieldErrors((current) => ({ ...current, [`experiences[${index}].${key}`]: '' }));
     setRoleDirty(true);
     setSavedSection(undefined);
@@ -162,8 +175,31 @@ export default function EditProfileScreen() {
       return next;
     });
   }
+  function changeProjects(update: (items: ProjectForm[]) => ProjectForm[]) {
+    setProjectForms(update);
+    setRoleDirty(true);
+    setSavedSection(undefined);
+    setFieldErrors({});
+  }
   async function save(section: 'personal' | 'role') {
     if (!profile || saving) return;
+    if (activityOnly && !supportsExperience) return;
+    if (section === 'role' && supportsExperience) {
+      const errors: Record<string, string> = {};
+      if (projectOnly) {
+        projectForms.forEach(({ year }, index) => {
+          if (year.trim() && !/^[1-9]\d{3}$/.test(year.trim())) errors[`projects[${index}].year`] = 'Enter a four-digit year.';
+        });
+      } else {
+        experienceForms.forEach(({ durationMonths }, index) => {
+          if (durationMonths.trim() && !/^\d+$/.test(durationMonths.trim())) errors[`experiences[${index}].durationMonths`] = 'Enter a whole number of months.';
+        });
+      }
+      if (Object.keys(errors).length) {
+        setFieldErrors(errors);
+        return;
+      }
+    }
     if (section === 'personal') {
       const displayName = form.displayName.trim();
       const bio = form.bio.trim();
@@ -188,23 +224,27 @@ export default function EditProfileScreen() {
         }
       : {};
     if (section === 'role') {
-    Object.assign(fields, selections);
+    if (!activityOnly) Object.assign(fields, selections);
     const experiences = experienceForms.map((item) => ({
       roleTitle: item.roleTitle.trim(),
-      durationMonths: item.durationMonths ? Number(item.durationMonths) : null,
-      ...(profile.roleCode === 'founder'
-        ? { industryCode: nullable(item.industryCode) }
-        : { organisation: nullable(item.organisation) }),
+      durationMonths: item.durationMonths.trim() ? Number(item.durationMonths) : null,
+      industryCode: nullable(item.industryCode), organisation: nullable(item.organisation),
+      startDate: nullable(item.startDate), endDate: nullable(item.endDate), current: item.current, description: nullable(item.description),
     }));
-    if (profile.roleCode === 'founder') {
+    if (projectOnly) {
+      fields.projects = projectForms.map((item) => ({ ...item, year: item.year.trim() ? Number(item.year) : null,
+        description: nullable(item.description), url: nullable(item.url) }));
+    } else if (experienceOnly) {
+      if (supportsExperience) fields.experiences = experiences;
+    } else if (profile.roleCode === 'founder') {
       fields.experiences = experiences;
       const industry = nullable(form.primaryIndustryCode);
       const background = nullable(form.relevantExperience);
       if (industry !== (profile.profileFields.primaryIndustryCode ?? null)) fields.primaryIndustryCode = industry;
       if (background !== (profile.profileFields.relevantExperience ?? null)) fields.relevantExperience = background;
     }
-    if (profile.roleCode === 'investor') Object.assign(fields, { investorType: nullable(form.investorType), availableAmount: nullable(form.availableAmount), minAmount: nullable(form.minAmount), maxAmount: nullable(form.maxAmount), locationPreference: nullable(form.locationPreference), involvementLevel: nullable(form.involvementLevel) });
-    if (profile.roleCode === 'professional') Object.assign(fields, { availabilityHoursPerWeek: form.availabilityHoursPerWeek ? Number(form.availabilityHoursPerWeek) : null, availableFrom: nullable(form.availableFrom), compensationType: nullable(form.compensationType), compensationMin: nullable(form.compensationMin), compensationMax: nullable(form.compensationMax), equityPct: nullable(form.equityPct), experiences });
+    if (!activityOnly && profile.roleCode === 'investor') Object.assign(fields, { investorType: nullable(form.investorType), availableAmount: nullable(form.availableAmount), minAmount: nullable(form.minAmount), maxAmount: nullable(form.maxAmount), locationPreference: nullable(form.locationPreference), involvementLevel: nullable(form.involvementLevel) });
+    if (!activityOnly && profile.roleCode === 'professional') Object.assign(fields, { availabilityHoursPerWeek: form.availabilityHoursPerWeek ? Number(form.availabilityHoursPerWeek) : null, availableFrom: nullable(form.availableFrom), compensationType: nullable(form.compensationType), compensationMin: nullable(form.compensationMin), compensationMax: nullable(form.compensationMax), equityPct: nullable(form.equityPct), experiences });
     }
     try {
       const updated = await updateMyProfile(authenticatedFetch, fields, profile.roleCode);
@@ -226,10 +266,10 @@ export default function EditProfileScreen() {
   const founderOnly = section === 'founder' && roleCode === 'founder';
   const investorOnly = section === 'investor' && roleCode === 'investor';
   const professionalOnly = section === 'professional' && roleCode === 'professional';
-  const roleOnly = founderOnly || investorOnly || professionalOnly;
+  const roleOnly = founderOnly || investorOnly || professionalOnly || activityOnly;
   return <AuthShell compact
-    title={professionalOnly ? 'Professional details' : investorOnly ? 'Investment preferences' : founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'}
-    subtitle={professionalOnly ? 'Manage your skills, availability and compensation preferences.' : investorOnly ? 'Set your budget and the kinds of businesses you want to explore.' : founderOnly ? 'Update your industry and professional experience.' : personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
+    title={projectOnly ? 'Professional portfolio' : experienceOnly ? 'Experience' : professionalOnly ? 'Professional details' : investorOnly ? 'Investment preferences' : founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'}
+    subtitle={projectOnly ? 'Add and arrange examples of your work.' : experienceOnly ? 'Add and arrange your professional roles.' : 'Update the details shown on your profile.'}>
     {loading ? <ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /> : null}
     {error ? <Notice tone="error" title={profile ? 'Changes could not be saved' : 'Profile unavailable'} message={error} /> : null}
     {!loading && !profile && error ? <Button label="Try again" variant="secondary" onPress={() => void loadProfile()} /> : null}
@@ -246,7 +286,7 @@ export default function EditProfileScreen() {
       <Button label="Save personal details" loading={saving && personalOnly} disabled={saving || !personalDirty} onPress={() => void save('personal')} />
       </> : null}
       {!personalOnly ? <>
-      {profile.roleCode === 'investor' ? <>
+      {!activityOnly && profile.roleCode === 'investor' ? <>
         <Choice label="Investor category" disabled={saving} error={fieldErrors.investorType} value={form.investorType} options={[['large', 'Large'], ['small_micro', 'Small / Micro']]} onChange={(v) => set('investorType', v)} />
         <Text accessibilityRole="header" style={styles.section}>Investment budget</Text>
         {money('availableAmount', 'Available budget')}
@@ -278,7 +318,7 @@ export default function EditProfileScreen() {
             options={[['', 'No preference'], ...(catalogs.risk_level ?? []).map(({ code, label }): [string, string] => [code, label])]} onChange={(code) => { if (!saving) updateSelections((value) => ({ ...value, riskPreference: code || null })); }} />
         </> : catalogLoading ? <ActivityIndicator accessibilityLabel="Loading preferences" color={colors.evergreen} /> : null}
       </> : null}
-      {profile.roleCode === 'professional' ? <>
+      {!activityOnly && profile.roleCode === 'professional' ? <>
         <Text accessibilityRole="header" style={styles.section}>Availability</Text>
         <FormField label="Availability hours per week" editable={!saving} keyboardType="number-pad" value={form.availabilityHoursPerWeek} error={fieldErrors.availabilityHoursPerWeek} onChangeText={(v) => set('availabilityHoursPerWeek', v)} />
         <FormField label="Available from (YYYY-MM-DD)" editable={!saving} value={form.availableFrom} error={fieldErrors.availableFrom} onChangeText={(v) => set('availableFrom', v)} />
@@ -325,7 +365,7 @@ export default function EditProfileScreen() {
           </View>;
         })}
       </> : null}
-      {profile.roleCode === 'founder' ? <>
+      {!activityOnly && profile.roleCode === 'founder' ? <>
         {!founderOnly ? <Text accessibilityRole="header" style={styles.section}>Founder background</Text> : null}
         {catalogs?.industry ? <Choice label="Primary industry" disabled={saving} error={fieldErrors.primaryIndustryCode}
           value={form.primaryIndustryCode} options={[
@@ -339,19 +379,26 @@ export default function EditProfileScreen() {
           value={form.relevantExperience} error={fieldErrors.relevantExperience}
           onChangeText={(value) => set('relevantExperience', value)} />
       </> : null}
-      {profile.roleCode !== 'investor' ? <>
-        <Text style={styles.section}>Structured experience</Text>
+      {supportsExperience && !projectOnly ? <>
+        {!experienceOnly ? <Text style={styles.section}>Structured experience</Text> : null}
         {fieldErrors.experiences ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{fieldErrors.experiences}</Text> : null}
         {experienceForms.length ? experienceForms.map((experience, index) => <View key={index} style={styles.experienceCard}>
           <Text style={styles.experienceHeading}>Experience {index + 1}</Text>
           <FormField label="Role title" editable={!saving} value={experience.roleTitle} error={fieldErrors[`experiences[${index}].roleTitle`]} onChangeText={(v) => setExperience(index, 'roleTitle', v)} />
-          {profile.roleCode === 'professional' ? <FormField label="Organisation" editable={!saving} value={experience.organisation} error={fieldErrors[`experiences[${index}].organisation`]} onChangeText={(v) => setExperience(index, 'organisation', v)} /> : null}
-          {profile.roleCode === 'founder' ? <Choice label="Industry" disabled={saving} value={experience.industryCode} error={fieldErrors[`experiences[${index}].industryCode`]}
+          <FormField label="Organisation" editable={!saving} value={experience.organisation} error={fieldErrors[`experiences[${index}].organisation`]} onChangeText={(v) => setExperience(index, 'organisation', v)} />
+          <Choice label="Industry" disabled={saving} value={experience.industryCode} error={fieldErrors[`experiences[${index}].industryCode`]}
             options={[['', 'Select industry'], ...(catalogs?.industry ?? []).map(({ code, label }): [string, string] => [code, label])]}
-            onChange={(value) => setExperience(index, 'industryCode', value)} /> : null}
+            onChange={(value) => setExperience(index, 'industryCode', value)} />
+          <FormField label="Start date (YYYY-MM-DD)" editable={!saving} value={experience.startDate} error={fieldErrors[`experiences[${index}].startDate`]} onChangeText={(value) => setExperience(index, 'startDate', value)} />
+          <Choice label="Position status" disabled={saving} value={experience.current ? 'current' : 'past'}
+            options={[['past', 'Past role'], ['current', 'Currently working']]} onChange={(value) => setExperience(index, 'current', value === 'current')} />
+          <FormField label="End date (YYYY-MM-DD)" editable={!saving && !experience.current} value={experience.endDate} error={fieldErrors[`experiences[${index}].endDate`]} onChangeText={(value) => setExperience(index, 'endDate', value)} />
+          <FormField label="Responsibilities and achievements" editable={!saving} multiline value={experience.description} error={fieldErrors[`experiences[${index}].description`]} onChangeText={(value) => setExperience(index, 'description', value)} />
           <FormField label="Duration in months" editable={!saving} keyboardType="number-pad" value={experience.durationMonths} error={fieldErrors[`experiences[${index}].durationMonths`]} onChangeText={(v) => setExperience(index, 'durationMonths', v)} />
-          <Button label="Move up" disabled={saving || index === 0} onPress={() => moveExperience(index, -1)} variant="ghost" />
-          <Button label="Move down" disabled={saving || index === experienceForms.length - 1} onPress={() => moveExperience(index, 1)} variant="ghost" />
+          {experienceForms.length > 1 ? <View style={styles.choiceRow}>
+            <Button label="Move up" disabled={saving || index === 0} onPress={() => moveExperience(index, -1)} variant="ghost" />
+            <Button label="Move down" disabled={saving || index === experienceForms.length - 1} onPress={() => moveExperience(index, 1)} variant="ghost" />
+          </View> : null}
           <Button label="Remove experience" disabled={saving} onPress={() => {
             setExperienceForms((current) => current.filter((_, itemIndex) => itemIndex !== index));
             setFieldErrors({});
@@ -365,6 +412,45 @@ export default function EditProfileScreen() {
           setSavedSection(undefined);
         }} variant="secondary" />
       </> : null}
+      {projectOnly && supportsExperience ? <>
+        {fieldErrors.projects ? <Text style={styles.fieldError}>{fieldErrors.projects}</Text> : null}
+        {projectForms.length === 0 ? <Text style={styles.empty}>No projects added yet.</Text> : null}
+        {projectForms.map((project, index) => {
+          const update = (changes: Partial<ProjectForm>) => changeProjects((items) =>
+            items.map((item, position) => position === index ? { ...item, ...changes } : item));
+          const move = (offset: number) => changeProjects((items) => {
+            const next = [...items];
+            [next[index], next[index + offset]] = [next[index + offset], next[index]];
+            return next;
+          });
+          const errorFor = (field: keyof ProjectForm) => fieldErrors[`projects[${index}].${field}`];
+          return <View key={index} style={styles.experienceCard}>
+            <Text accessibilityRole="header" style={styles.experienceHeading}>Project {index + 1}</Text>
+            <FormField label="Project title" editable={!saving} value={project.title} error={errorFor('title')} onChangeText={(title) => update({ title })} />
+            <FormField label="Role or contribution" editable={!saving} value={project.contribution} error={errorFor('contribution')} onChangeText={(contribution) => update({ contribution })} />
+            <FormField label="Year (optional)" editable={!saving} keyboardType="number-pad" value={project.year} error={errorFor('year')} onChangeText={(year) => update({ year })} />
+            <FormField label="Description (optional)" editable={!saving} multiline value={project.description} error={errorFor('description')} onChangeText={(description) => update({ description })} />
+            <FormField label="Project link (optional)" editable={!saving} keyboardType="url" autoCapitalize="none" value={project.url} error={errorFor('url')} onChangeText={(url) => update({ url })} />
+            <Text style={styles.section}>Relevant skills</Text>
+            <View style={styles.choiceRow}>{catalogs?.skill?.map(({ code, label }) => {
+              const selected = project.skillCodes.includes(code);
+              return <Pressable key={code} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: saving }}
+                disabled={saving} style={[styles.choiceButton, selected && styles.choiceSelected]}
+                onPress={() => update({ skillCodes: selected ? project.skillCodes.filter((item) => item !== code) : [...project.skillCodes, code] })}>
+                <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+              </Pressable>;
+            })}</View>
+            {errorFor('skillCodes') ? <Text style={styles.fieldError}>{errorFor('skillCodes')}</Text> : null}
+            {projectForms.length > 1 ? <View style={styles.choiceRow}>
+              <Button label="Move up" variant="ghost" disabled={saving || index === 0} onPress={() => move(-1)} />
+              <Button label="Move down" variant="ghost" disabled={saving || index === projectForms.length - 1} onPress={() => move(1)} />
+            </View> : null}
+            <Button label="Remove project" variant="ghost" disabled={saving} onPress={() => changeProjects((items) => items.filter((_, position) => position !== index))} />
+          </View>;
+        })}
+        <Button label="Add project" variant="secondary" disabled={saving || projectForms.length >= 20} onPress={() => changeProjects((items) => [...items, emptyProject()])} />
+      </> : null}
+      {activityOnly && catalogLoading && supportsExperience ? <ActivityIndicator accessibilityLabel="Loading reference lists" color={colors.evergreen} /> : null}
       {catalogError ? <>
         <Notice tone="error" title="Reference lists unavailable" message={catalogError} />
         <Button label="Retry loading preferences" variant="ghost" disabled={saving} onPress={() => {
@@ -373,9 +459,11 @@ export default function EditProfileScreen() {
           setCatalogRetry((value) => value + 1);
         }} />
       </> : null}
-      <Button label={professionalOnly ? 'Save professional details' : investorOnly ? 'Save investment preferences' : founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && roleOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />
+      {activityOnly && !supportsExperience
+        ? <Text style={styles.empty}>Available for Founder and Skilled Professional profiles.</Text>
+        : <Button label={projectOnly ? 'Save projects' : experienceOnly ? 'Save experience' : professionalOnly ? 'Save professional details' : investorOnly ? 'Save investment preferences' : founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && roleOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />}
       </> : null}
-      {savedSection ? <Text accessibilityLiveRegion="polite">{savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
+      {savedSection ? <Text accessibilityLiveRegion="polite">{projectOnly ? 'Projects saved.' : experienceOnly ? 'Experience saved.' : savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
     </View> : null}
     <Button label="Back to profile" disabled={saving} onPress={() => (personalOnly || roleOnly) && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
   </AuthShell>;

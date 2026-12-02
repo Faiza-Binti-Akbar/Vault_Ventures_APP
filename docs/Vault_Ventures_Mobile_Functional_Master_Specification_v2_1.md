@@ -646,6 +646,7 @@ Full evidence and audit section references are in Appendix B (AUD-D01 … AUD-D1
 | PRO-008 | Verified users shall show an **identity-verification indicator that states the tier**; **Tier 0 shows no verification indicator.** (How the indicator looks is a design decision; the legacy gold-shield reference is nonbinding — Appendix M.) | Must | UNV | R1 | UXP §9; P2 |
 | PRO-009 | **Reverse Investment Discovery** option ("Publish my preferences so founders can approach me") with a preview of how founders will see the investor's published preferences. | Should | UNV | R3 | MPS §5.2, §25.2; UXP §7.3 |
 | PRO-010 | A reputation summary appears on the profile only when Reputation exists; otherwise the section is omitted rather than implying function. | Should | PAR | R1 | P2; P8; AUD §4; v2.1 regrade (F-03): audit observes the domain; the rule-level behaviour in this row is not evidenced by AUD |
+| PRO-010-E | Founder and Skilled Professional may add, edit, remove and reorder owner-only experience and professional portfolio entries. Experience supports organisation, industry, dates, current status and description while retaining historical month durations. Projects require title and contribution and optionally include year, description, catalog skills and an HTTP/HTTPS link. | Must | Approved Participant mobile | Phase 02 | Step 02.6 owner approval in Decision Register Rev 6 |
 
 ### 8.3 Identity Verification (VER)
 

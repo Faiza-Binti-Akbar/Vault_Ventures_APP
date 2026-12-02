@@ -2,7 +2,7 @@ const { ApiError } = require('../../middleware/api-error');
 const { normalizeSelections } = require('./profile.catalog');
 
 const PERSONAL_FIELDS = ['displayName', 'bio', 'headline', 'location'];
-const COMMON = new Set([...PERSONAL_FIELDS, 'experiences']);
+const COMMON = new Set([...PERSONAL_FIELDS, 'experiences', 'projects']);
 const ROLE_FIELDS = {
   founder: new Set([...COMMON, 'primaryIndustryCode', 'relevantExperience']),
   investor: new Set([
@@ -64,9 +64,7 @@ function experiences(value, professional, fields) {
       fields.push(fieldError(`experiences[${index}]`, 'Experience must be an object.'));
       return;
     }
-    const allowed = professional
-      ? new Set(['roleTitle', 'organisation', 'durationMonths'])
-      : new Set(['roleTitle', 'durationMonths', 'industryCode']);
+    const allowed = new Set(['roleTitle', 'organisation', 'durationMonths', 'industryCode', 'startDate', 'endDate', 'current', 'description']);
     Object.keys(item).filter((key) => !allowed.has(key)).forEach((key) =>
       fields.push(fieldError(`experiences[${index}].${key}`, 'Unknown field.')),
     );
@@ -74,12 +72,58 @@ function experiences(value, professional, fields) {
       fields.push(fieldError(`experiences[${index}].roleTitle`, 'Role title is required and must be at most 120 characters.'));
     }
     optionalText(item.organisation, `experiences[${index}].organisation`, fields, 160);
-    if (!professional && (typeof item.industryCode !== 'string' || !/^[a-z0-9_]{1,60}$/i.test(item.industryCode.trim()))) {
+    if ((!professional || item.industryCode != null) && (typeof item.industryCode !== 'string' || !/^[a-z0-9_]{1,60}$/i.test(item.industryCode.trim()))) {
       fields.push(fieldError(`experiences[${index}].industryCode`, 'Select an industry from the available catalog.'));
+    }
+    optionalText(item.description, `experiences[${index}].description`, fields, 2000);
+    for (const key of ['startDate', 'endDate']) {
+      if (item[key] != null && !validDate(item[key])) fields.push(fieldError(`experiences[${index}].${key}`, 'Enter a valid date (YYYY-MM-DD).'));
+    }
+    if (item.current !== undefined && typeof item.current !== 'boolean') fields.push(fieldError(`experiences[${index}].current`, 'Choose current or past.'));
+    if (item.endDate && (item.current === true || (item.startDate && item.startDate > item.endDate))) {
+      fields.push(fieldError(`experiences[${index}].endDate`, 'End date cannot precede the start or be set for a current role.'));
     }
     if (item.durationMonths !== undefined && item.durationMonths !== null &&
       (!Number.isInteger(item.durationMonths) || item.durationMonths < 0 || item.durationMonths > 1200)) {
       fields.push(fieldError(`experiences[${index}].durationMonths`, 'Duration must be 0 to 1200 whole months.'));
+    }
+  });
+}
+
+function validateProjects(projects, fields) {
+  if (projects === undefined) return;
+  if (!Array.isArray(projects) || projects.length > 20) {
+    fields.push(fieldError('projects', 'Enter at most 20 projects.'));
+    return;
+  }
+  projects.forEach((item, index) => {
+    const key = `projects[${index}]`;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      fields.push(fieldError(key, 'Enter a project.'));
+      return;
+    }
+    const allowed = ['title', 'contribution', 'year', 'description', 'skillCodes', 'url'];
+    for (const field of Object.keys(item)) if (!allowed.includes(field)) fields.push(fieldError(`${key}.${field}`, 'Unknown field.'));
+    for (const [field, limit] of [['title', 120], ['contribution', 160]]) {
+      if (typeof item[field] !== 'string' || !item[field].trim()) fields.push(fieldError(`${key}.${field}`, 'This field is required.'));
+      else optionalText(item[field], `${key}.${field}`, fields, limit);
+    }
+    optionalText(item.description, `${key}.description`, fields, 2000);
+    if (item.year != null && (!Number.isInteger(item.year) || item.year < 1000 || item.year > 9999)) fields.push(fieldError(`${key}.year`, 'Enter a four-digit year.'));
+    const codes = item.skillCodes;
+    if (codes !== undefined && (!Array.isArray(codes) || codes.length > 100 || codes.some((code) => typeof code !== 'string' || !/^[a-z0-9_]{1,60}$/.test(code)) || new Set(codes).size !== codes.length)) {
+      fields.push(fieldError(`${key}.skillCodes`, 'Select distinct skills from the catalog.'));
+    }
+    if (item.url != null) {
+      const url = typeof item.url === 'string' ? item.url.trim() : '';
+      let valid = false;
+      if (url.length <= 2048 && /^https?:\/\/[^/\s\\][^\s\\]*$/i.test(url)) {
+        try {
+          const parsed = new URL(url);
+          valid = Boolean(parsed.hostname && !parsed.username && !parsed.password);
+        } catch { /* Invalid URL */ }
+      }
+      if (!valid) fields.push(fieldError(`${key}.url`, 'Enter a valid HTTP or HTTPS link without credentials.'));
     }
   });
 }
@@ -99,6 +143,7 @@ function validateProfileInput(role, body) {
   optionalText(body.relevantExperience, 'relevantExperience', fields, 2000);
   if (typeof body.displayName === 'string' && !body.displayName.trim()) fields.push(fieldError('displayName', 'Display name cannot be empty.'));
   if (role === 'founder') experiences(body.experiences, false, fields);
+  if (role !== 'investor') validateProjects(body.projects, fields);
   if (role === 'investor') {
     if (body.investorType !== undefined && body.investorType !== null && !['large', 'small_micro'].includes(body.investorType)) fields.push(fieldError('investorType', 'Investor type must be large or small_micro.'));
     ['availableAmount', 'minAmount', 'maxAmount'].forEach((key) => optionalDecimal(body[key], key, fields));
