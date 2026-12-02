@@ -1,7 +1,7 @@
 const { ApiError } = require('../../middleware/api-error');
 
 const lists = new Set(['industry', 'business_stage', 'risk_level', 'skill', 'skill_proficiency']);
-const fields = ['industries', 'stagePreference', 'riskPreference', 'skills'];
+const fields = ['industries', 'stagePreference', 'riskPreference', 'skills', 'primarySkillCodes', 'experienceLevel'];
 
 function catalogError(field) {
   return new ApiError(400, 'VALIDATION_FAILED', 'Invalid catalog selection', [{ field, message: 'Select distinct values from the available catalog.' }]);
@@ -14,10 +14,10 @@ function normalizeCode(value, field) {
 
 function normalizeSelections(input) {
   const result = { ...input };
-  for (const field of ['stagePreference', 'riskPreference']) {
+  for (const field of ['stagePreference', 'riskPreference', 'experienceLevel']) {
     if (Object.hasOwn(input, field) && input[field] !== null) result[field] = normalizeCode(input[field], field);
   }
-  for (const field of ['industries', 'skills']) {
+  for (const field of ['industries', 'skills', 'primarySkillCodes']) {
     if (!Object.hasOwn(input, field)) continue;
     if (!Array.isArray(input[field]) || input[field].length > 100) throw catalogError(field);
     const seen = new Set();
@@ -73,6 +73,17 @@ async function writeSelections(connection, role, profileId, input) {
       await entryId(connection, 'skill_proficiency', proficiency, 'skills');
       await connection.execute('INSERT INTO professional_skills (professional_profile_id, skill_entry_id, proficiency) VALUES (?, ?, ?)', [profileId, id, proficiency]);
     }
+  }
+  if (role === 'professional' && Object.hasOwn(input, 'primarySkillCodes')) {
+    await connection.execute('DELETE FROM professional_primary_skills WHERE professional_profile_id = ?', [profileId]);
+    for (const code of input.primarySkillCodes) {
+      const id = await entryId(connection, 'skill', code, 'primarySkillCodes');
+      await connection.execute('INSERT INTO professional_primary_skills (professional_profile_id, skill_entry_id) VALUES (?, ?)', [profileId, id]);
+    }
+  }
+  if (role === 'professional' && Object.hasOwn(input, 'experienceLevel')) {
+    if (input.experienceLevel !== null) await entryId(connection, 'skill_proficiency', input.experienceLevel, 'experienceLevel');
+    await connection.execute('UPDATE professional_profiles SET experience_level = ? WHERE id = ?', [input.experienceLevel, profileId]);
   }
 }
 

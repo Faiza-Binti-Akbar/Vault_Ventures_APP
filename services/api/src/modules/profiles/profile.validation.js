@@ -13,7 +13,7 @@ const ROLE_FIELDS = {
   professional: new Set([
     ...COMMON, 'availabilityHoursPerWeek', 'availableFrom', 'compensationType',
     'compensationMin', 'compensationMax', 'equityPct',
-    'skills',
+    'skills', 'primarySkillCodes', 'experienceLevel',
   ]),
 };
 

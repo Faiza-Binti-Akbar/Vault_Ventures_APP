@@ -221,3 +221,13 @@ The Investor editor uses the existing category, BDT budget and range, industry, 
 - [ ] Switch between enrolled roles, then return to Investor and confirm the saved preferences. Check discard, catalog retry, keyboard, large text and screen-reader behavior.
 
 The owner authorized progression from Step 02.4 to Step 02.5. The physical-device checks and Investor decisions recorded above remain pending.
+
+### Step 02.5 Skilled Professional Profile
+
+Professional title uses the existing headline editor. Primary skills and overall experience level use their signup storage. Individual proficiency remains independently editable. Availability, start date, and salary, equity or hybrid compensation use the existing role contract. Existing structured experience stays available. No dedicated industry-experience, interests or work-preference field is specified. About remains available for narrative background. Experience, Projects and Portfolio expansion stays in Step 02.6.
+
+- [ ] On a physical device, confirm signup title, primary skills, level and availability. Edit primary skills, overall level and per-skill proficiency, then clear a selection and confirm persistence after relaunch.
+- [ ] Check date, hours, BDT range and equity field errors, catalog retry, save feedback, discard, keyboard, large text and screen-reader behavior.
+- [ ] Switch roles and accounts and confirm Professional details stay with the appropriate owner and role.
+
+The owner authorized progression from Step 02.5 to Step 02.6. Physical-device checks and previously recorded unresolved decisions remain pending.

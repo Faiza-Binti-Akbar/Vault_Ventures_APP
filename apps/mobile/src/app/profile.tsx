@@ -85,6 +85,8 @@ export default function ProfileScreen() {
     : profile?.roleCode === 'professional' ? fields?.professionalTitle
       : fields?.investorType === 'large' ? 'Large investor'
         : fields?.investorType === 'small_micro' ? 'Small / Micro investor' : undefined);
+  const primarySkillCodes = fields?.primarySkillCodes ?? [];
+  const skillCodes = [...new Set([...primarySkillCodes, ...(fields?.skills ?? []).map(({ code }) => code)])];
   const heldRoles = profile
     ? [...new Set([profile.roleCode, ...(roles ?? account?.roles ?? [])])]
     : [];
@@ -147,8 +149,6 @@ export default function ProfileScreen() {
       <Section title="About">
         <Text style={fields?.bio ? styles.bio : styles.empty}>{fields?.bio || 'No bio added yet.'}</Text>
         <View>
-          <Detail label="Experience level" value={fields?.experienceLevel ? readable(fields.experienceLevel) : null} />
-          <Detail label="Primary skills" value={fields?.primarySkills?.join(', ')} />
         </View>
         <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'personal' } })}>
           <Text style={styles.backText}>Edit personal information</Text>
@@ -198,8 +198,22 @@ export default function ProfileScreen() {
       </Section> : null}
 
       {profile.roleCode === 'professional' ? <>
+        <Section title="Professional skills">
+          <Detail label="Overall experience" value={fields?.experienceLevel ? readable(fields.experienceLevel) : 'Not set'} />
+          <View style={styles.tags}>{skillCodes.length ? skillCodes.map((code) => {
+            const primaryIndex = primarySkillCodes.indexOf(code);
+            const proficiency = fields?.skills?.find((skill) => skill.code === code)?.proficiency;
+            const description = [primaryIndex >= 0 ? 'Primary skill' : '', proficiency ? readable(proficiency) : ''].filter(Boolean).join(' · ');
+            return <View key={code} style={styles.skill}>
+              <Text style={styles.skillName}>{fields?.primarySkills?.[primaryIndex] ?? readable(code)}</Text>
+              {description ? <Text style={styles.skillLevel}>{description}</Text> : null}
+            </View>;
+          }) : <Text style={styles.empty}>{fields?.primarySkills?.join(', ') || 'No skills added yet.'}</Text>}</View>
+          <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'professional' } })}>
+            <Text style={styles.backText}>Edit professional details</Text>
+          </Pressable>
+        </Section>
         <Section title="Availability & compensation"><View><Detail label="Availability" value={fields?.availabilityHoursPerWeek != null ? `${fields.availabilityHoursPerWeek} hours per week` : 'Not set'} /><Detail label="Available from" value={fields?.availableFrom || 'Not set'} /><Detail label="Compensation" value={fields?.compensationType ? readable(fields.compensationType) : 'Not set'} /><Detail label="Range" value={`${money(fields?.compensationMin)} – ${money(fields?.compensationMax)}`} /><Detail label="Equity" value={fields?.equityPct ? `${fields.equityPct}%` : 'Not set'} /></View></Section>
-        <Section title="Professional skills"><View style={styles.tags}>{fields?.skills?.length ? fields.skills.map(({ code, proficiency }) => <View key={code} style={styles.skill}><Text style={styles.skillName}>{readable(code)}</Text><Text style={styles.skillLevel}>{readable(proficiency)}</Text></View>) : <Text style={styles.empty}>No skills added yet.</Text>}</View></Section>
       </> : null}
 
       {profile.roleCode !== 'investor' ? <Section title={profile.roleCode === 'founder' ? 'Prior experience' : 'Experience'}>

@@ -10,8 +10,9 @@ export type ProfileFields = {
   primaryIndustryCode?: string | null;
   relevantExperience?: string | null;
   professionalTitle?: string;
-  experienceLevel?: string;
+  experienceLevel?: string | null;
   primarySkills?: string[];
+  primarySkillCodes?: string[];
   bio: string | null;
   experiences?: Experience[];
   investorType?: 'large' | 'small_micro' | null;

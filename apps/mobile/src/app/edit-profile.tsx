@@ -225,10 +225,11 @@ export default function EditProfileScreen() {
 
   const founderOnly = section === 'founder' && roleCode === 'founder';
   const investorOnly = section === 'investor' && roleCode === 'investor';
-  const roleOnly = founderOnly || investorOnly;
+  const professionalOnly = section === 'professional' && roleCode === 'professional';
+  const roleOnly = founderOnly || investorOnly || professionalOnly;
   return <AuthShell compact
-    title={investorOnly ? 'Investment preferences' : founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'}
-    subtitle={investorOnly ? 'Set your budget and the kinds of businesses you want to explore.' : founderOnly ? 'Update your industry and professional experience.' : personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
+    title={professionalOnly ? 'Professional details' : investorOnly ? 'Investment preferences' : founderOnly ? 'Founder background' : personalOnly ? 'Personal information' : 'Edit profile'}
+    subtitle={professionalOnly ? 'Manage your skills, availability and compensation preferences.' : investorOnly ? 'Set your budget and the kinds of businesses you want to explore.' : founderOnly ? 'Update your industry and professional experience.' : personalOnly ? 'Update the details shown on your profile.' : 'Update your introduction and the details that matter for your role.'}>
     {loading ? <ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /> : null}
     {error ? <Notice tone="error" title={profile ? 'Changes could not be saved' : 'Profile unavailable'} message={error} /> : null}
     {!loading && !profile && error ? <Button label="Try again" variant="secondary" onPress={() => void loadProfile()} /> : null}
@@ -278,17 +279,41 @@ export default function EditProfileScreen() {
         </> : catalogLoading ? <ActivityIndicator accessibilityLabel="Loading preferences" color={colors.evergreen} /> : null}
       </> : null}
       {profile.roleCode === 'professional' ? <>
+        <Text accessibilityRole="header" style={styles.section}>Availability</Text>
         <FormField label="Availability hours per week" editable={!saving} keyboardType="number-pad" value={form.availabilityHoursPerWeek} error={fieldErrors.availabilityHoursPerWeek} onChangeText={(v) => set('availabilityHoursPerWeek', v)} />
         <FormField label="Available from (YYYY-MM-DD)" editable={!saving} value={form.availableFrom} error={fieldErrors.availableFrom} onChangeText={(v) => set('availableFrom', v)} />
-        <Choice label="Compensation type" disabled={saving} error={fieldErrors.compensationType} value={form.compensationType} options={[['salary', 'Salary'], ['equity', 'Equity'], ['hybrid', 'Hybrid']]} onChange={(v) => set('compensationType', v)} />
+        <Text accessibilityRole="header" style={styles.section}>Compensation preferences</Text>
+        <Choice label="Compensation model" disabled={saving} error={fieldErrors.compensationType} value={form.compensationType} options={[['', 'Not set'], ['salary', 'Salary'], ['equity', 'Equity'], ['hybrid', 'Hybrid']]} onChange={(v) => set('compensationType', v)} />
         {money('compensationMin', 'Minimum compensation')}
         {money('compensationMax', 'Maximum compensation')}
         <FormField label="Equity percent" editable={!saving} keyboardType="decimal-pad" value={form.equityPct} error={fieldErrors.equityPct} onChangeText={(v) => set('equityPct', v)} />
+        <Text accessibilityRole="header" style={styles.section}>Skills and experience</Text>
+        {catalogs?.skill_proficiency ? <Choice label="Overall experience level" disabled={saving}
+          error={fieldErrors.experienceLevel}
+          value={(selections.experienceLevel === undefined ? profile.profileFields.experienceLevel : selections.experienceLevel) ?? ''}
+          options={[['', 'Not set'], ...catalogs.skill_proficiency.map(({ code, label }): [string, string] => [code, label])]}
+          onChange={(code) => updateSelections((value) => ({ ...value, experienceLevel: code || null }))} />
+          : catalogLoading ? <ActivityIndicator accessibilityLabel="Loading skills" color={colors.evergreen} /> : null}
+        {fieldErrors.primarySkillCodes ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{fieldErrors.primarySkillCodes}</Text> : null}
         {fieldErrors.skills ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{fieldErrors.skills}</Text> : null}
         {catalogs?.skill?.map(({ code, label }) => {
           const current = selections.skills ?? profile.profileFields.skills ?? [];
-          return <Choice key={code} label={label} disabled={saving} value={current.find((item) => item.code === code)?.proficiency ?? ''}
-            options={[['', 'Not selected'], ...(catalogs.skill_proficiency ?? []).map((item): [string, string] => [item.code, item.label])]}
+          const primary = (selections.primarySkillCodes ?? profile.profileFields.primarySkillCodes ?? []).includes(code);
+          return <View key={code} style={styles.choice}>
+            <Text style={styles.section}>{label}</Text>
+            <View style={styles.choiceRow}>
+              <Pressable accessibilityRole="checkbox" accessibilityLabel={`Primary skill: ${label}`}
+                accessibilityState={{ checked: primary, disabled: saving }} disabled={saving}
+                style={[styles.choiceButton, primary && styles.choiceSelected, saving && styles.choiceDisabled]}
+                onPress={() => updateSelections((value) => {
+                  const codes = value.primarySkillCodes ?? profile.profileFields.primarySkillCodes ?? [];
+                  return { ...value, primarySkillCodes: codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code] };
+                })}>
+                <Text style={[styles.choiceText, primary && styles.choiceTextSelected]}>{primary ? '✓ Primary skill' : 'Mark as primary'}</Text>
+              </Pressable>
+            </View>
+            <Choice label="Proficiency" disabled={saving} value={current.find((item) => item.code === code)?.proficiency ?? ''}
+            options={[['', 'No proficiency'], ...(catalogs.skill_proficiency ?? []).map((item): [string, string] => [item.code, item.label])]}
             onChange={(proficiency) => {
               if (saving) return;
               updateSelections((value) => {
@@ -296,7 +321,8 @@ export default function EditProfileScreen() {
                 const remaining = savedSkills.filter((item) => item.code !== code);
                 return { ...value, skills: proficiency ? [...remaining, { code, proficiency }] : remaining };
               });
-            }} />;
+            }} />
+          </View>;
         })}
       </> : null}
       {profile.roleCode === 'founder' ? <>
@@ -347,7 +373,7 @@ export default function EditProfileScreen() {
           setCatalogRetry((value) => value + 1);
         }} />
       </> : null}
-      <Button label={investorOnly ? 'Save investment preferences' : founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && roleOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />
+      <Button label={professionalOnly ? 'Save professional details' : investorOnly ? 'Save investment preferences' : founderOnly ? 'Save founder background' : 'Save role details'} loading={saving && roleOnly} disabled={saving || !roleDirty} onPress={() => void save('role')} />
       </> : null}
       {savedSection ? <Text accessibilityLiveRegion="polite">{savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
     </View> : null}

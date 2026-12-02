@@ -209,8 +209,34 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
       assert.equal(fields.professionalTitle, input.details.title);
       assert.equal(fields.experienceLevel, input.details.level);
       assert.deepEqual(fields.primarySkills, [catalogs.skill[0].label]);
+      assert.deepEqual(fields.primarySkillCodes, input.details.skills);
       assert.equal(fields.availabilityHoursPerWeek, input.details.hours);
       assert.equal(fields.availableFrom, input.details.availableFrom);
+      const skill = catalogs.skill.at(-1).code;
+      const proficiency = catalogs.skill_proficiency.at(-1).code;
+      const preferences = {
+        primarySkillCodes: [skill], experienceLevel: proficiency,
+        skills: [{ code: skill, proficiency: catalogs.skill_proficiency[0].code }], availabilityHoursPerWeek: 12, availableFrom: '2027-01-15',
+        compensationType: 'hybrid', compensationMin: '1000.00', compensationMax: '2000.00', equityPct: '1.25',
+      };
+      assert.equal((await update(preferences)).status, 200);
+      preferences.skills[0].proficiency = proficiency;
+      assert.equal((await update({ skills: preferences.skills })).status, 200);
+      for (const invalid of [{ primarySkillCodes: [skill, skill] }, { experienceLevel: 'unknown_level' },
+        { compensationMin: '2500' }, { equityPct: '101' }, { availabilityHoursPerWeek: 169 }]) {
+        assert.equal((await update(invalid)).status, 400);
+      }
+      assert.equal((await request('/me/roles', { roleCode: 'founder' }, token)).status, 201);
+      assert.equal((await request('/me/active-role', { roleCode: 'founder' }, token, 'PUT')).status, 200);
+      assert.equal((await update({ primarySkillCodes: [], experienceLevel: null })).status, 400);
+      assert.equal((await request('/me/active-role', { roleCode: 'professional' }, token, 'PUT')).status, 200);
+      const { payload: saved } = await request('/me/profile', undefined, token);
+      for (const [key, value] of Object.entries(preferences)) assert.deepEqual(saved.data.profileFields[key], value, key);
+      const cleared = await update({ primarySkillCodes: [], skills: [], experienceLevel: null });
+      assert.equal(cleared.status, 200);
+      assert.deepEqual(cleared.payload.data.profileFields.primarySkillCodes, []);
+      assert.deepEqual(cleared.payload.data.profileFields.skills, []);
+      assert.equal(cleared.payload.data.profileFields.experienceLevel, null);
     }
     const [[stored]] = await pool.execute(
       'SELECT a.email_verified_at, a.phone_verified_at, COUNT(c.id) AS consents FROM accounts a JOIN consent_records c ON c.account_id = a.id WHERE a.email = ? GROUP BY a.id, a.email_verified_at, a.phone_verified_at',

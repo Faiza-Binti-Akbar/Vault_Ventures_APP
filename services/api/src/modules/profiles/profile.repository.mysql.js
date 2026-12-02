@@ -116,8 +116,8 @@ class MySqlProfileRepository {
         Object.assign(selections, { signupIndustry: industry?.label, primaryIndustryCode: industry?.value_code ?? null });
       }
       if (role === 'professional' && profile) {
-        const [skills] = await this.pool.execute('SELECT e.label FROM professional_primary_skills s JOIN reference_list_entries e ON e.id = s.skill_entry_id WHERE s.professional_profile_id = ? ORDER BY e.sort_order, e.id', [profile.id]);
-        Object.assign(selections, { experienceLevel: profile.experience_level, primarySkills: skills.map(({ label }) => label) });
+        const [skills] = await this.pool.execute('SELECT e.value_code AS code, e.label FROM professional_primary_skills s JOIN reference_list_entries e ON e.id = s.skill_entry_id WHERE s.professional_profile_id = ? ORDER BY e.sort_order, e.id', [profile.id]);
+        Object.assign(selections, { experienceLevel: profile.experience_level, primarySkills: skills.map(({ label }) => label), primarySkillCodes: skills.map(({ code }) => code) });
       }
     }
     return { displayName: accountRows[0]?.display_name ?? null, profile, experiences: experienceRows, selections };
@@ -142,7 +142,9 @@ class MySqlProfileRepository {
       const writesHeadline = Object.hasOwn(input, 'headline');
       const writesFounderBackground = role === 'founder' &&
         (Object.hasOwn(input, 'primaryIndustryCode') || Object.hasOwn(input, 'relevantExperience'));
-      if (writesLocation || writesHeadline || writesFounderBackground) {
+      const writesProfessionalIdentity = role === 'professional' &&
+        (Object.hasOwn(input, 'primarySkillCodes') || Object.hasOwn(input, 'experienceLevel'));
+      if (writesLocation || writesHeadline || writesFounderBackground || writesProfessionalIdentity) {
         const versions = [];
         if (writesLocation || role !== 'investor') versions.push(SIGNUP_PROFILE_MIGRATION);
         if (writesHeadline && role === 'investor') versions.push(INVESTOR_HEADLINE_MIGRATION);
