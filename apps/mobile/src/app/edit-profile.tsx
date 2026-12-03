@@ -465,7 +465,7 @@ export default function EditProfileScreen() {
       </> : null}
       {savedSection ? <Text accessibilityLiveRegion="polite">{projectOnly ? 'Projects saved.' : experienceOnly ? 'Experience saved.' : savedSection === 'personal' ? 'Personal details saved.' : 'Role details saved.'}</Text> : null}
     </View> : null}
-    <Button label="Back to profile" disabled={saving} onPress={() => (personalOnly || roleOnly) && router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
+    <Button label="Back to profile" disabled={saving} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} variant="ghost" />
   </AuthShell>;
 }
 

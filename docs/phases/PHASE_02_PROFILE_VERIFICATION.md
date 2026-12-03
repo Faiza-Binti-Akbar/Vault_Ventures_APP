@@ -187,28 +187,19 @@ The shared header uses the participant's stored display name, location, active-r
 
 The additive migration ran on the authorized local `vault_ventures_mobile` database using MariaDB 10.4.32 with InnoDB. The runner checked the existing ledger and recorded the new migration. The backend suite passed 76 tests with opt-in database integration enabled. The integration exercised three-role signup and profile readback, avatar upload/read/removal, cover upload/replacement/removal, invalid upload preservation, cross-account isolation and cover readback after session rotation. Nine mobile tests, lint, typecheck, backend syntax and Android/iOS/Web exports passed. App relaunch and visual rendering remain in the acceptance checklist.
 
-### Physical-device acceptance
 
 The owner visually accepted the revised Step 02.1 Profile layout after reviewing the mobile view. This records design acceptance only. The device and end-to-end scenarios below remain pending until individually verified.
 
-- [ ] On Android and iOS, open My Profile with a synthetic Founder, Investor and Skilled Professional. Check registered name, available headline/location, active and enrolled role badges, verification and completion. Use Edit Profile and Manage Roles.
-- [ ] Check default cover and avatar, then choose and preview a JPEG, PNG or WebP. On Android check the wide crop. Check the saved cover in portrait and on a narrow Web window.
-- [ ] Replace and remove each image separately. Cancel selection and removal, reject invalid and oversized images, and retry after an interrupted upload. Confirm the previous image survives a rejected upload.
-- [ ] Relaunch and sign in again. Confirm both images persist, then switch accounts and check that no previous account image appears. Exercise large text, screen reader labels and loading/error feedback.
 
 ### Step 02.2 checkpoint
 
 The owner authorized progression to Step 02.3. Step 02.2 added personal editing for name, About, headline and location, plus read-only contact verification. Local MariaDB integration and mobile checks passed. A 320 px Web fixture was inspected.
 
-- [ ] On a physical device, edit and save each personal field, return to Profile and confirm the saved values after relaunch.
-- [ ] Verify discard handling, keyboard navigation, large text and screen-reader announcement of validation and save feedback.
 
 ### Step 02.3 Founder Profile
 
 Founder occupation uses the existing headline editor. The Founder background editor updates the signup industry reference and relevant-experience summary on the active Founder membership. The About bio and existing structured experience remain available. Venture details belong to Business Management, and the Experience, Projects and Portfolio expansion remains scheduled for Step 02.6.
 
-- [ ] On a physical device, open Founder background from Profile, change or clear the industry, edit the summary, save and verify after relaunch.
-- [ ] Check discard, catalog load failure, large text and screen-reader behavior. Switch roles and confirm Founder background stays on the Founder profile.
 
 The owner authorized progression from Step 02.3 to Step 02.4. The physical-device checks above remain pending.
 
@@ -216,9 +207,6 @@ The owner authorized progression from Step 02.3 to Step 02.4. The physical-devic
 
 The Investor editor uses the existing category, BDT budget and range, industry, stage, risk, location and involvement fields. The existing About bio remains available for free-text investment interests. No separate thesis field is specified. Investment type preference remains pending under G-09 / DEC-006 and PRO-003. Category-specific ticket bands remain unresolved under CONF-04. Portfolio, recommendations and AI matching retain their separate phase scopes.
 
-- [ ] On a physical device, confirm signup values, change category, budget and range, and verify that invalid amounts show field errors without saving.
-- [ ] Select and clear industry, stage and risk preferences. Edit investment location and involvement, save, relaunch and verify the values.
-- [ ] Switch between enrolled roles, then return to Investor and confirm the saved preferences. Check discard, catalog retry, keyboard, large text and screen-reader behavior.
 
 The owner authorized progression from Step 02.4 to Step 02.5. The physical-device checks and Investor decisions recorded above remain pending.
 
@@ -226,9 +214,6 @@ The owner authorized progression from Step 02.4 to Step 02.5. The physical-devic
 
 Professional title uses the existing headline editor. Primary skills and overall experience level use their signup storage. Individual proficiency remains independently editable. Availability, start date, and salary, equity or hybrid compensation use the existing role contract. Existing structured experience stays available. No dedicated industry-experience, interests or work-preference field is specified. About remains available for narrative background. Experience, Projects and Portfolio expansion stays in Step 02.6.
 
-- [ ] On a physical device, confirm signup title, primary skills, level and availability. Edit primary skills, overall level and per-skill proficiency, then clear a selection and confirm persistence after relaunch.
-- [ ] Check date, hours, BDT range and equity field errors, catalog retry, save feedback, discard, keyboard, large text and screen-reader behavior.
-- [ ] Switch roles and accounts and confirm Professional details stay with the appropriate owner and role.
 
 The owner authorized progression from Step 02.5 to Step 02.6. Physical-device checks and previously recorded unresolved decisions remain pending.
 
@@ -238,9 +223,6 @@ Founder and Skilled Professional profiles open a dedicated experience editor fro
 
 The owner approved the Experience expansion and owner-only professional projects for Founder and Skilled Professional. The experience editor now adds organisation, catalog industry, optional dates, current status and description while retaining legacy months. A separate portfolio editor handles ordered projects, catalog skills and validated HTTP/HTTPS links. Business listings and financial portfolios retain their separate phase scopes.
 
-- [ ] On a physical device, open both experience editor variants. Add, edit, remove and reorder entries. Reload and sign in again to confirm persistence and order.
-- [ ] Verify field errors, discard, keyboard and screen-reader flow, and Founder industry catalog retry. Switch roles and accounts to check experience isolation.
-- [ ] Add, edit, reorder and remove projects, then relaunch and sign in again. Check the skill picker, invalid links, opening a valid HTTP/HTTPS link, and role/account isolation.
 
 The owner authorized progression from Step 02.6 to Step 02.7. Outstanding physical-device checks and unresolved decisions remain pending.
 
@@ -248,9 +230,6 @@ The owner authorized progression from Step 02.6 to Step 02.7. Outstanding physic
 
 The scoped demo approval under DEC-005 and G-06 / DEC-047 supports adding and switching participant roles. Enrollment initializes an empty role profile and keeps the current role active. Participants can then switch and supply role-specific information through the existing editors. Signup minimums apply to registration; no separate enrollment-time data requirements have been approved. Role removal is outside the demo approval. Account role selection is persisted on the server and independent of Business memberships.
 
-- [ ] On a physical device, enroll a new role, cancel an enrollment, switch through all three roles and edit the active role's details.
-- [ ] Verify active role after app restart and a fresh sign-in. Check another account, profile data, media and role isolation.
-- [ ] Check failed updates, refresh, rapid taps, accessibility feedback and returning to Profile while a switch is in flight.
 
 The owner authorized progression from Step 02.7 to Step 02.8. Outstanding physical-device checks and unresolved decisions remain pending.
 
@@ -260,8 +239,6 @@ Demo completion remains opt-in and computed from saved information for the activ
 
 The participant Profile and media stay owner-only under the scoped decision. PRO-007 / BE-USR-009 require a future field allowlist and disclosure conditions before other-participant views can be implemented. Contact and profile preference semantics are unspecified. Notification settings are conditional on DEC-009. No visibility toggles or duplicate preference storage are introduced.
 
-- [ ] On a physical device, open checklist items in all roles, save and clear values, return to Profile, and check score and rows after switching roles and signing in again.
-- [ ] Verify large text, keyboard and screen-reader navigation, and confirm another account sees only its own Profile and media.
 
 The owner authorized progression from Step 02.8 to Step 02.9. Outstanding physical-device checks and unresolved decisions remain pending.
 
@@ -271,10 +248,6 @@ The protected Settings screen reuses the personal editor, authenticated Profile 
 
 The owner separately approved authenticated password change using the current password and matching confirmation. The change and all-session revocation are atomic; participants must sign in again without an OTP. Email/phone changes, device/session controls, idle lock, manual sign-out everywhere and account deletion/deactivation remain approval-dependent. Owner-only privacy and DEC-009 continue to apply.
 
-- [ ] On a physical device, open Settings after sign-in with each role, edit personal information and confirm readback. Verify contact status, email verification navigation, loading/retry and account isolation.
-- [ ] Expand both legal documents. Check content, version, wrapping, large text and screen-reader navigation. Exercise help and legal retry.
-- [ ] Cancel and confirm sign-out. Verify expired/offline session behavior and protected navigation after sign-out and fresh sign-in.
-- [ ] Verify password visibility controls, validation and retry on a physical device. Change the password while signed in on two devices, check protected navigation and sign in again with the new password.
 
 The owner authorized progression from Step 02.9 to Step 02.10. Outstanding physical-device checks and unresolved production decisions remain pending.
 
@@ -284,7 +257,35 @@ Profile and Settings link to a protected overview. It reads the authenticated ac
 
 Fetched Admin reference `origin/feature/faiza-admin` at `7c2e930`. Faiza's Step 18 handover identifies candidate MySQL queue and decision adapters, account-first locking, row versions, reason and audit dependencies. It does not enable real Admin authentication, evidence retrieval or migrations. Participant submission and status/history are gated until joint approval of DB-E017–E020, the evidence storage/access/scanning and retention contract (OD-05), audit projection and grants (DB-E053), and Admin runtime authentication/provisioning. Confirm the precise tier eligibility, evidence categories including NID, decision reason, resubmission and additional-evidence rules against API-E015/016 and API-E095–098. DEC-016, DEC-028 and production decisions remain pending. No sensitive evidence is collected by the overview.
 
-- [ ] Check overview on all three roles, fresh sign-in, retry, screen reader and contact status. Verify the Profile tier matches the server after opening the overview.
-- [ ] After joint integration authorization, test synthetic evidence submission through Admin decision readback, resubmission, isolation and audited reviewer access on a reviewed target.
 
 The owner authorized progression to Step 02.11 and approved deferring sensitive evidence submission and Admin-dependent review integration until the shared security and persistence contracts are ready.
+
+### Step 02.11 Final integration and owner review
+
+The implemented Participant scope is recorded in Steps 02.1–02.10 above. The owner accepted the Step 02.1 visual design and authorized each progression through Step 02.11. A progression approval does not close any physical-device check. The general profile editor now returns to the existing Profile screen when opened from it, avoiding an extra Profile entry on the navigation stack.
+
+The local MariaDB ledger contains 16 applied versions matching the 16 tracked migration files and canonical checksums. This was a read-only ledger check. The verification evidence tables are deferred and are not part of those 16 migrations.
+
+Final checks passed: 78 backend tests with opt-in local MariaDB integration, 9 mobile tests, backend syntax (including the password-change handler), Expo lint, TypeScript, Android/iOS/Web production exports and Git diff integrity. Integration exercised signup, saved profile fields, experience/project ordering and readback, role and account isolation, media lifecycle, password change and session revocation. Synthetic React Native Web fixtures at 320 and 390 px were rendered and inspected for all three role profiles. The captures in the local ignored `.expo` directory are layout evidence, not live-device or Admin evidence.
+
+| Deferred area | Gate |
+|---|---|
+| Live email and phone verification delivery | Live SMTP deferred. Verify production delivery only after activation. Phone verification policy: DEC-016. |
+| Identity evidence and Admin decisions | Owner-approved deferral. Jointly review DB-E017–E020, DB-E053, OD-05, reviewer authorization, audit, storage, scanning, retention and status transitions. Tier 2 policy: DEC-028. |
+| Investor investment type and category-based bands | G-09 / DEC-006, PRO-003 and CONF-04. |
+| Role removal or deactivation | DEC-005 and production active-role policy G-06 / DEC-047. Existing local demo supports adding and switching. |
+| Final completion policy and shared profiles | BE-USR-008 / PRO-006 formula pending. Owner-only access remains in force until PRO-007 / BE-USR-009 disclosure is approved. |
+| Contact, profile and notification preferences | Contact and profile semantics unspecified. Notification preferences gated by DEC-009. |
+| Production account and session security | Session lifetime, idle lock, general step-up authentication, device/session management, manual sign-out everywhere, contact changes and account lifecycle remain approval-dependent. |
+
+#### Consolidated physical-device acceptance
+
+- [ ] On Android and iOS, use synthetic accounts for all three roles. Verify signup readback, header layout, personal fields, headline, location, About, Profile navigation, save/readback, discard, large text, keyboard and screen reader.
+- [ ] Check default, upload, preview, crop where supported, replacement, invalid/oversize rejection, interruption/retry, cancel and removal for avatar and cover. Confirm older images survive rejected replacements and media remains owner-only.
+- [ ] Edit Founder background, Investor category/budget/range and catalogs, and Professional skills, primary markers, proficiency, overall level, availability and salary/equity preferences. Clear optional selections, verify validation, catalog retry and persistence after relaunch.
+- [ ] Add, edit, remove and reorder experience and projects in both supported roles. Check legacy durations, date/status rules, project skills, invalid links and opening a valid HTTP/HTTPS link.
+- [ ] Confirm and cancel enrollment, switch among three roles, retry failures and return to Profile during a pending switch. Check active role and saved information after restart and fresh sign-in, cross-account isolation and completion checklist navigation after save/clear.
+- [ ] Check Account Settings, contact status and Verification overview with retry. Open both legal documents and the email verification screen. Delivery tests require separately approved live activation.
+- [ ] Cancel and confirm sign-out. Check protected navigation offline and after expiry, and change password on one of two devices. Verify old credentials and other device sessions are invalidated, the new password works and the owner's Profile data remains.
+
+Phase 03 entry requires final owner review and explicit authorization. These checks do not establish production readiness or real Admin integration acceptance.
