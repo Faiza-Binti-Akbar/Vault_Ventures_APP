@@ -46,6 +46,8 @@ function SessionStack() {
         <Stack.Screen name="home" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="edit-profile" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="change-password" />
         <Stack.Screen name="verify-email" />
       </Stack.Protected>
     </Stack>

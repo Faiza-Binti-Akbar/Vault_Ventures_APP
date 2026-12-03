@@ -17,6 +17,19 @@ export async function getSignupResources(): Promise<SignupResources> {
   return readEnvelope(await fetch(`${apiBaseUrl()}/api/v1/auth/signup-resources`));
 }
 
+export async function changeParticipantPassword(
+  authenticatedFetch: (url: string, init: RequestInit) => Promise<Response>,
+  fields: { currentPassword: string; newPassword: string; confirmPassword: string },
+): Promise<void> {
+  const response = await authenticatedFetch(`${apiBaseUrl()}/api/v1/auth/password-change`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
+  });
+  if (response.status !== 204) {
+    await readEnvelope(response);
+    throw new Error('The password change could not be confirmed.');
+  }
+}
+
 export async function submitEmailVerification(
   authenticatedFetch: (url: string, init: RequestInit) => Promise<Response>,
   code?: string,

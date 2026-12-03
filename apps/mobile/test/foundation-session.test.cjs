@@ -106,7 +106,7 @@ test('root layout does not mount protected screens until validated and removes a
   const allowed = render();
   assert.equal(allowed.props.children[1].props.guard, true);
   assert.deepEqual(allowed.props.children[1].props.children.map((screen) => screen.props.name),
-    ['home', 'profile', 'edit-profile', 'verify-email']);
+    ['home', 'profile', 'edit-profile', 'settings', 'change-password', 'verify-email']);
   state = {};
   const signedOut = render();
   assert.equal(signedOut.props.children[1].props.guard, false);

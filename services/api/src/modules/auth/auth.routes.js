@@ -3,6 +3,7 @@ const { createLoginRateLimit } = require('./login-rate-limit');
 const { createEmailDelivery } = require('./email-delivery');
 const { createEmailOtpHandlers } = require('./email-otp');
 const { createPasswordRecoveryHandlers } = require('./password-recovery');
+const { createPasswordChange } = require('./password-change');
 
 const {
   loginParticipant,
@@ -39,6 +40,8 @@ router.post('/register', validateRegistrationRequest, validateSignup, registerPa
 router.post('/login', createLoginRateLimit(), validateLoginRequest, loginParticipant);
 router.post('/password-reset-requests', validatePasswordResetRequest, passwordRecovery.request);
 router.post('/password-resets', passwordRecovery.complete);
+router.post('/password-change', participantAuth, createLoginRateLimit(undefined, { participant: true }),
+  createPasswordChange({ getPool: () => require('../../config/database') }));
 router.post('/email-verification-requests', participantAuth, emailOtp.request);
 router.post('/email-verifications', participantAuth, emailOtp.confirm);
 // Provisional non-production extension: the draft API Contract does not define refresh.

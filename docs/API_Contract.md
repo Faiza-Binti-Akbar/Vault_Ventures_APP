@@ -127,6 +127,8 @@ Step 02.7 uses the existing scoped demo role contract. `POST /me/roles` accepts 
 
 Step 02.8 adds `completeness.actions` in demo mode. Each item includes the existing missing-item label and an editor section (`personal`, `experience`, `investor` or `professional`). Existing percentage and missing labels remain compatible. Profile and media remain owner-only. No visibility or notification preference write contract is enabled.
 
+Step 02.9 adds authenticated `POST /api/v1/auth/password-change` with `currentPassword`, `newPassword` and `confirmPassword`. It returns 204 only after commit and revocation of all sessions for that account. Invalid fields or incorrect current credentials return 400; revoked sessions return 401. The local API permits five authenticated attempts per account per minute and returns 429 with Retry-After when limited. No email code is used.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.

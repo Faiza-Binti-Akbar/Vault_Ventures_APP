@@ -264,3 +264,16 @@ The participant Profile and media stay owner-only under the scoped decision. PRO
 - [ ] Verify large text, keyboard and screen-reader navigation, and confirm another account sees only its own Profile and media.
 
 The owner authorized progression from Step 02.8 to Step 02.9. Outstanding physical-device checks and unresolved decisions remain pending.
+
+### Step 02.9 Account Settings
+
+The protected Settings screen reuses the personal editor, authenticated Profile and session reads, email verification, current-session sign-out, and the approved demo terms and simulation documents from signup resources. Documents are available for reading without recording a new consent. Account help links to the existing Profile workflow. Live SMTP stays deferred.
+
+The owner separately approved authenticated password change using the current password and matching confirmation. The change and all-session revocation are atomic; participants must sign in again without an OTP. Email/phone changes, device/session controls, idle lock, manual sign-out everywhere and account deletion/deactivation remain approval-dependent. Owner-only privacy and DEC-009 continue to apply.
+
+- [ ] On a physical device, open Settings after sign-in with each role, edit personal information and confirm readback. Verify contact status, email verification navigation, loading/retry and account isolation.
+- [ ] Expand both legal documents. Check content, version, wrapping, large text and screen-reader navigation. Exercise help and legal retry.
+- [ ] Cancel and confirm sign-out. Verify expired/offline session behavior and protected navigation after sign-out and fresh sign-in.
+- [ ] Verify password visibility controls, validation and retry on a physical device. Change the password while signed in on two devices, check protected navigation and sign in again with the new password.
+
+The owner authorized progression from Step 02.9 to Step 02.10. Outstanding physical-device checks and unresolved production decisions remain pending.

@@ -280,3 +280,29 @@ test('login limiter enforces the IP-wide cap and expires without extending the w
   time = 60_000;
   assert.equal(attempt('other@example.test').status, 200);
 });
+test('authenticated password change rolls back when revocation fails', async () => {
+  const { createPasswordChange } = require('../src/modules/auth/password-change');
+  const failure = new Error('Synthetic revocation failure');
+  const sequence = [];
+  const handler = createPasswordChange({
+    hasher: { verify: async () => true, hash: async () => 'fixture-hash' },
+    getPool: () => ({ getConnection: async () => ({
+      beginTransaction: async () => sequence.push('begin'),
+      execute: async (sql) => {
+        if (sql.startsWith('SELECT password_hash')) return [[{ status: 'active', password_hash: 'old-hash' }]];
+        if (sql.startsWith('SELECT id FROM auth_sessions')) return [[{ id: 1 }]];
+        if (sql.startsWith('SELECT version')) return [[]];
+        if (sql.startsWith('UPDATE accounts')) { sequence.push('update'); return [[]]; }
+        throw failure;
+      },
+      rollback: async () => sequence.push('rollback'),
+      commit: async () => sequence.push('commit'),
+      release: () => sequence.push('release'),
+    }) }),
+  });
+  const req = { auth: { sessionId: 'test-session', participant: { account_db_id: 1 } }, body: {
+    currentPassword: 'old-fixture', newPassword: 'NewFixture123', confirmPassword: 'NewFixture123',
+  } };
+  await handler(req, { setHeader() {}, status() { assert.fail('No success response on rollback'); } }, (error) => assert.equal(error, failure));
+  assert.deepEqual(sequence, ['begin', 'update', 'rollback', 'release']);
+});

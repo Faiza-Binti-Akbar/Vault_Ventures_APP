@@ -83,7 +83,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
       headers: { ...extraHeaders, ...(input && { 'Content-Type': 'application/json' }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
       body: input && JSON.stringify(input),
     });
-    return { status: response.status, payload: await response.json(), retryAfter: response.headers.get('Retry-After') };
+    return { status: response.status, payload: response.status === 204 ? undefined : await response.json(), retryAfter: response.headers.get('Retry-After') };
   }
 
   const resources = await request('/auth/signup-resources');
@@ -610,4 +610,40 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
     await pool.execute('UPDATE accounts SET status = ? WHERE id = ?', ['active', account.id]);
   }
   assert.equal((await request('/auth/me', undefined, token)).status, 401);
+
+  const changeAccount = { ...founder, email: `change-${randomUUID()}@example.invalid` };
+  assert.equal((await request('/auth/register', changeAccount)).status, 201);
+  const oldSession = (await request('/auth/login', { email: changeAccount.email, password })).payload.data;
+  const separateSession = (await request('/auth/login', { email: changeAccount.email, password })).payload.data;
+  const rotatedSession = (await request('/auth/refresh', { refreshToken: oldSession.refreshToken })).payload.data;
+  const changedPassword = `Changed9${randomBytes(16).toString('hex')}`;
+  const change = { currentPassword: password, newPassword: changedPassword, confirmPassword: changedPassword };
+  const changePath = '/auth/password-change';
+  assert.equal((await request(changePath, change)).status, 401);
+  assert.equal((await request(changePath, { ...change, confirmPassword: 'mismatch' }, rotatedSession.accessToken)).status, 400);
+  assert.equal((await request(changePath, { ...change, newPassword: 'weak', confirmPassword: 'weak' }, rotatedSession.accessToken)).status, 400);
+  const incorrect = await request(changePath, { ...change, currentPassword: 'wrong' }, rotatedSession.accessToken);
+  assert.equal(incorrect.status, 400);
+  assert.equal(incorrect.payload.error.code, 'CURRENT_PASSWORD_INCORRECT');
+  const concurrentChange = await Promise.all([
+    request(changePath, change, rotatedSession.accessToken),
+    request(changePath, change, separateSession.accessToken),
+  ]);
+  assert.deepEqual(concurrentChange.map(({ status }) => status).sort(), [204, 401]);
+  for (const session of [oldSession, rotatedSession, separateSession]) {
+    assert.equal((await request('/auth/me', undefined, session.accessToken)).status, 401);
+    assert.equal((await request('/auth/refresh', { refreshToken: session.refreshToken })).status, 401);
+  }
+  assert.equal((await request('/auth/login', { email: changeAccount.email, password })).status, 401);
+  const signedIn = await request('/auth/login', { email: changeAccount.email, password: changedPassword });
+  assert.equal(signedIn.status, 200);
+  const unchangedProfile = await request('/me/profile', undefined, signedIn.payload.data.accessToken);
+  assert.equal(unchangedProfile.payload.data.profileFields.displayName, changeAccount.details.name);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await request(changePath, { ...change, currentPassword: 'wrong' }, founderToken)).status, 400);
+  }
+  const limitedChange = await request(changePath, change, founderToken);
+  assert.equal(limitedChange.status, 429);
+  assert.ok(Number(limitedChange.retryAfter) > 0);
+  assert.equal((await request('/auth/me', undefined, founderToken)).status, 200);
 });

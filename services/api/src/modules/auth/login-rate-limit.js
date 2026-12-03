@@ -5,7 +5,7 @@ const { normalizeEmail } = require('./registration.service');
 const WINDOW_MS = 60_000;
 const MAX_BUCKETS = 100_000;
 
-function createLoginRateLimit(now = () => performance.now()) {
+function createLoginRateLimit(now = () => performance.now(), { participant = false } = {}) {
   const buckets = new Map();
   let sweepAt = 0;
 
@@ -22,8 +22,8 @@ function createLoginRateLimit(now = () => performance.now()) {
     const ip = req.socket.remoteAddress?.replace(/^::ffff:(?=\d)/i, '') ?? 'unknown';
     const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '';
     const emailKey = createHash('sha256').update(email).digest('hex');
-    const keys = [ip, `${ip}/${emailKey}`];
-    const limits = [30, 5];
+    const keys = participant ? [`account/${req.auth.participant.account_db_id}`] : [ip, `${ip}/${emailKey}`];
+    const limits = participant ? [5] : [30, 5];
     const active = keys.map((key) => {
       const bucket = buckets.get(key);
       if (bucket && bucket.expires > time) return bucket;
@@ -43,7 +43,7 @@ function createLoginRateLimit(now = () => performance.now()) {
     if (retryMs > 0) {
       res.setHeader('Retry-After', String(Math.ceil(retryMs / 1000)));
       res.setHeader('Cache-Control', 'no-store');
-      return next(new ApiError(429, 'RATE_LIMITED', 'Too many sign-in attempts. Try again later.'));
+      return next(new ApiError(429, 'RATE_LIMITED', participant ? 'Too many password-change attempts. Try again later.' : 'Too many sign-in attempts. Try again later.'));
     }
 
     for (const [index, key] of keys.entries()) {

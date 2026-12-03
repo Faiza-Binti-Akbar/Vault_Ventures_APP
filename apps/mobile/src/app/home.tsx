@@ -10,7 +10,7 @@ import { getMyProfile, type ParticipantProfile } from '../services/profileApi';
 import { colors, radius } from '../theme';
 
 export default function HomeScreen() {
-  const { account, authenticatedFetch, signOut } = useAuth();
+  const { account, authenticatedFetch } = useAuth();
   const [completion, setCompletion] = useState<ParticipantProfile['completeness']>();
   const [profileError, setProfileError] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -45,7 +45,7 @@ export default function HomeScreen() {
       <View style={styles.actions}>
         <Button label="My profile" onPress={() => router.push('/profile')} />
         {account && !account.emailVerified ? <Button label="Verify email" variant="secondary" onPress={() => router.push('/verify-email')} /> : null}
-        <Button label="Sign out" onPress={() => void signOut()} variant="secondary" />
+        <Button label="Account settings" onPress={() => router.push('/settings')} variant="secondary" />
       </View>
     </AuthShell>
   );

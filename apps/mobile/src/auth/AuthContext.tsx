@@ -3,6 +3,7 @@ import { createContext, type PropsWithChildren, useCallback, useContext, useEffe
 import {
   type AuthSession,
   type ParticipantAccount,
+  changeParticipantPassword,
   getParticipant,
   loginParticipant,
   logoutParticipant,
@@ -20,6 +21,8 @@ type AuthContextValue = {
   retrySession(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  changePassword(fields: Parameters<typeof changeParticipantPassword>[1]): Promise<void>;
+  passwordChanged: boolean;
   authenticatedFetch(path: string, init?: RequestInit): Promise<Response>;
   syncParticipantRoles(accountId: string, roles: ParticipantAccount['roles']): void;
   syncEmailVerified(accountId: string): void;
@@ -33,6 +36,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [recoveryRequired, setRecoveryRequired] = useState(false);
   const [logoutStorageError, setLogoutStorageError] = useState(false);
   const [logoutNotice, setLogoutNotice] = useState('');
+  const [passwordChanged, setPasswordChanged] = useState(false);
   const signingOut = useRef(false);
   const renewal = useRef<{ token: string; promise: Promise<AuthSession> } | null>(null);
   const restoringNow = useRef(false);
@@ -82,6 +86,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   async function signIn(email: string, password: string) {
     const next = await loginParticipant(email, password);
+    setPasswordChanged(false);
     await saveSession(next);
     sessionGeneration.current += 1;
     renewal.current = null;
@@ -89,7 +94,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setSession(next);
   }
 
-  async function signOut() {
+  async function signOut(alreadyRevoked = false) {
     if (signingOut.current) return;
     signingOut.current = true;
     const current = session;
@@ -108,7 +113,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       } catch {
         setLogoutStorageError(true);
       }
-      if (active) {
+      if (active && !alreadyRevoked) {
         try {
           await logoutParticipant(active.accessToken);
         } catch (error) {
@@ -188,6 +193,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return retried;
   }, [accessToken, refreshToken]);
 
+  async function changePassword(fields: Parameters<typeof changeParticipantPassword>[1]) {
+    const generation = sessionGeneration.current;
+    await changeParticipantPassword(authenticatedFetch, fields);
+    if (generation !== sessionGeneration.current) return;
+    setPasswordChanged(true);
+    await signOut(true);
+  }
+
   const syncParticipantRoles = useCallback((accountId: string, roles: ParticipantAccount['roles']) => {
     setSession((current) => {
       if (!current || current.account.accountId !== accountId ||
@@ -203,7 +216,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, logoutStorageError, logoutNotice, retrySession, signIn, signOut, authenticatedFetch, syncParticipantRoles, syncEmailVerified }}>
+    <AuthContext.Provider value={{ account: session?.account, restoring, recoveryRequired, logoutStorageError, logoutNotice, retrySession, signIn, signOut: () => signOut(passwordChanged), passwordChanged,
+      changePassword, authenticatedFetch, syncParticipantRoles, syncEmailVerified }}>
       {children}
     </AuthContext.Provider>
   );
