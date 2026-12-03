@@ -212,6 +212,9 @@ export default function ProfileScreen() {
 
       <View style={styles.trust}>
         <Text style={styles.muted}>Identity tier {account?.verificationTier ?? 0}</Text>
+        <Pressable accessibilityRole="button" style={styles.photoEdit} onPress={() => router.push('/identity-verification')}>
+          <Text style={styles.backText}>Verification status ›</Text>
+        </Pressable>
       </View>
       <Section title="About">
         <Text style={fields?.bio ? styles.bio : styles.empty}>{fields?.bio || 'No bio added yet.'}</Text>

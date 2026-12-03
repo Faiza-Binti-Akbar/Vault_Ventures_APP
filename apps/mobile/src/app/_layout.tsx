@@ -49,6 +49,7 @@ function SessionStack() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="change-password" />
         <Stack.Screen name="verify-email" />
+        <Stack.Screen name="identity-verification" />
       </Stack.Protected>
     </Stack>
   );

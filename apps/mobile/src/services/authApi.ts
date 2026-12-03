@@ -176,6 +176,12 @@ export async function getParticipant(accessToken: string): Promise<ParticipantAc
   return readEnvelope<ParticipantAccount>(response);
 }
 
+export async function getAuthenticatedParticipant(
+  authenticatedFetch: (path: string) => Promise<Response>,
+): Promise<ParticipantAccount> {
+  return readEnvelope<ParticipantAccount>(await authenticatedFetch(`${apiBaseUrl()}/api/v1/me`));
+}
+
 export async function registerParticipant(input: RegistrationInput): Promise<RegisteredAccount> {
   let response: Response;
   try {

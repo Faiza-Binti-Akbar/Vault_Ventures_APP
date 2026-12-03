@@ -277,3 +277,14 @@ The owner separately approved authenticated password change using the current pa
 - [ ] Verify password visibility controls, validation and retry on a physical device. Change the password while signed in on two devices, check protected navigation and sign in again with the new password.
 
 The owner authorized progression from Step 02.9 to Step 02.10. Outstanding physical-device checks and unresolved production decisions remain pending.
+
+### Step 02.10 Participant verification and Admin integration
+
+Profile and Settings link to a protected overview. It reads the authenticated account tier and email status from `/me` and owner-only phone status from `/me/profile`, with loading and retry states. Contact verification remains separate from manual Tier 1 identity review and Tier 2 track-record verification.
+
+Fetched Admin reference `origin/feature/faiza-admin` at `7c2e930`. Faiza's Step 18 handover identifies candidate MySQL queue and decision adapters, account-first locking, row versions, reason and audit dependencies. It does not enable real Admin authentication, evidence retrieval or migrations. Participant submission and status/history are gated until joint approval of DB-E017–E020, the evidence storage/access/scanning and retention contract (OD-05), audit projection and grants (DB-E053), and Admin runtime authentication/provisioning. Confirm the precise tier eligibility, evidence categories including NID, decision reason, resubmission and additional-evidence rules against API-E015/016 and API-E095–098. DEC-016, DEC-028 and production decisions remain pending. No sensitive evidence is collected by the overview.
+
+- [ ] Check overview on all three roles, fresh sign-in, retry, screen reader and contact status. Verify the Profile tier matches the server after opening the overview.
+- [ ] After joint integration authorization, test synthetic evidence submission through Admin decision readback, resubmission, isolation and audited reviewer access on a reviewed target.
+
+The owner authorized progression to Step 02.11 and approved deferring sensitive evidence submission and Admin-dependent review integration until the shared security and persistence contracts are ready.

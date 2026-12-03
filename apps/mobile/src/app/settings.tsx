@@ -99,6 +99,9 @@ export default function SettingsScreen() {
       <Section title="Privacy">
         <Text style={styles.detail}>Only you can view your profile and contact details in the participant app.</Text>
       </Section>
+      <Section title="Verification">
+        <Row title="Identity verification status" onPress={() => router.push('/identity-verification')} />
+      </Section>
       <Section title="Resources">
         <Row title="Terms and simulation disclosure" expanded={legalOpen} onPress={() => {
           setLegalOpen(!legalOpen);
