@@ -12,8 +12,8 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
 }, async (t) => {
   require('dotenv').config({ quiet: true });
   assert.equal(process.env.DB_HOST, '127.0.0.1');
-  assert.equal(process.env.DB_PORT, '3307');
   const isolated = process.env.RUN_ISOLATED_SIGNUP_INTEGRATION === 'true';
+  assert.equal(process.env.DB_PORT, isolated ? '3317' : '3307');
   assert.equal(process.env.DB_NAME, isolated ? 'vault_ventures_integration_demo' : 'vault_ventures_mobile');
   const mediaDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-profile-media-'));
   process.env.PROFILE_PHOTO_DIRECTORY = mediaDirectory;
@@ -95,6 +95,7 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   assert.ok(documents.every(({ body }) => body.length > 0));
   assert.equal((await request('/reference-data/industry')).status, 401);
   assert.equal((await request('/me/profile')).status, 401);
+  assert.equal((await request('/admin/verification-requests')).status, 503);
   const password = `Demo9${randomBytes(16).toString('hex')}`;
   const consents = documents.map(({ documentCode, version }) => ({ documentCode, version }));
   const fixture = (role, details) => ({
@@ -350,6 +351,8 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
 
   const login = await request('/auth/login', { email: investor.email, password });
   const token = login.payload.data.accessToken;
+  assert.equal((await request('/admin/auth/session', undefined, token)).status, 503);
+  assert.equal((await request('/admin/verification-requests', undefined, token)).status, 503);
   async function media(kind, accessToken, method = 'GET', body) {
     const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
     if (body !== undefined) headers['Content-Type'] = 'text/plain';
