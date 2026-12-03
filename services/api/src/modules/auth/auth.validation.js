@@ -131,6 +131,27 @@ function validateLoginRequest(req, res, next) {
   }
 }
 
+function validatePasswordResetRequest(req, res, next) {
+  try {
+    const fields = [];
+
+    if (validateObjectBody(req.body, fields)) {
+      for (const field of Object.keys(req.body)) {
+        if (field !== 'email') fields.push(fieldError(field, 'Unexpected request field.'));
+      }
+      validateEmail(req.body.email, fields);
+      if (typeof req.body.email === 'string' && req.body.email.trim().length > 254) {
+        fields.push(fieldError('email', 'Email must be 254 characters or fewer.'));
+      }
+    }
+
+    rejectInvalid(fields);
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 function validateLogoutRequest(req, res, next) {
   try {
     const fields = [];
@@ -164,6 +185,7 @@ function validateRefreshRequest(req, res, next) {
 module.exports = {
   PARTICIPANT_ROLES,
   validateLoginRequest,
+  validatePasswordResetRequest,
   validateLogoutRequest,
   validateRefreshRequest,
   validateRegistrationRequest,

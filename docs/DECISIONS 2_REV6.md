@@ -139,7 +139,7 @@ The Roadmap defines eleven gates. G-07 covers two decisions (DEC-034 and DEC-054
 | G-01 | DEC-046 | Role of the legacy platform and the new backend baseline | APPROVED (Option A) |
 | G-02 | DEC-022 | React Native / Expo stack details and criteria | NEEDS VERIFICATION |
 | G-03 | DEC-003 | JWT token model and mobile session design (REFRAMED after G-00) | PENDING |
-| G-04 | DEC-052 | Email-verification and password-reset completion on mobile (REFRAMED) | PENDING |
+| G-04 | DEC-052 | Email-verification and password-reset completion on mobile (REFRAMED) | APPROVED (Option C) |
 | G-05 | DEC-053 | Session lifetime, re-authentication and multi-device policy | PENDING |
 | G-06 | DEC-047 | Active-role persistence mechanism | PENDING |
 | G-07 | DEC-034, DEC-054 | Mobile release scope (G-07, part 1); Name of Mobile Release 1 relative to MPS 25.1 (G-07, part 2) | PENDING |
@@ -156,7 +156,7 @@ The Roadmap defines eleven gates. G-07 covers two decisions (DEC-034 and DEC-054
 | G-01 / DEC-046 | Approved (Option A). The new backend has its own repository and baseline; the legacy platform is read-only reference. | APPROVED |
 | G-02 / DEC-022 | Expo as the framework is approved in G-00. These details are not. | NEEDS VERIFICATION |
 | G-03 / DEC-003 | v2.1 options (cookie session, Sanctum token guard) are superseded in family by G-00. The original-specification conflict is NOT resolved here: see OD-08. Admin web authentication is a further dependency (OD-11). | PENDING |
-| G-04 / DEC-052 | v2.1's reason for B no longer holds. | PENDING |
+| G-04 / DEC-052 | In-app one-time codes selected for mobile email verification and password recovery. Live email delivery remains deferred. | APPROVED (Option C) |
 | G-05 / DEC-053 | No legacy configuration to inspect. Now also relevant to Web Admin sessions (OD-11). | PENDING |
 | G-06 / DEC-047 | Recommendation changed from v2.1. | PENDING |
 | G-07 (1 of 2) / DEC-034 | v2.1 justified A by legacy maturity; that reason is void but the smaller-scope argument is stronger. OD-03 now also requires a minimum Admin function in R1, which affects release scope. | PENDING |
@@ -293,7 +293,7 @@ OD-01 to OD-08 were raised by G-00. OD-09 to OD-12 were raised by the OD-03 appr
 
 - G-02 / DEC-022 - React Native / Expo stack details and criteria [NEEDS VERIFICATION]
 - G-03 / DEC-003 - JWT token model and mobile session design (REFRAMED after G-00) [PENDING]
-- G-04 / DEC-052 - Email-verification and password-reset completion on mobile (REFRAMED) [PENDING]
+- G-04 / DEC-052 - Email-verification and password-reset completion on mobile (REFRAMED) [APPROVED: Option C]
 - G-05 / DEC-053 - Session lifetime, re-authentication and multi-device policy [PENDING]
 - G-06 / DEC-047 - Active-role persistence mechanism [PENDING]
 - G-07 (1 of 2) / DEC-034 - Mobile release scope (G-07, part 1) [PENDING]
@@ -509,7 +509,7 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 | Field | Value |
 |---|---|
-| Status | **PENDING** |
+| Status | **APPROVED (Option C, 2026-11-30)** |
 | Approval tier | 2 |
 | Priority | P0 |
 | Affects | AUTH-004/006/016/017, DEP-007(a), AC-020/021 |
@@ -533,9 +533,9 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 **Dependencies:** Depends on G-00, G-03, OD-04 (email provider).
 
-**Recommendation (PROPOSAL, not approved):** Option C. This differs from v2.1 (which proposed B because legacy web routes existed). Your judgement needed.
+**Recommendation (historical proposal):** Option C. This differs from v2.1 (which proposed B because legacy web routes existed). The project owner selected and approved Option C on 2026-11-30; see the approval log.
 
-**Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
+**Owner decision:** Option C — in-app one-time codes for email verification and password recovery. Approved by the project owner on 2026-11-30 (Asia/Dhaka). Email delivery provider/activation remains deferred; the decision does not authorize SMTP or physical-device acceptance.
 
 ### G-05 / DEC-053 - Session lifetime, re-authentication and multi-device policy
 
@@ -733,6 +733,10 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 **Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
 
 ### G-10 / DEC-055 - Dependency owners, sequencing and development authorisation (EXPANDED)
+
+For compatible Participant migrations within the approved local scope, the standing authorization below supersedes the Step 3.6 per-batch shared migration review language.
+
+**Owner decision and joint review, 2026-11-29 (Participant local scope).** Alvi and Faiza agreed to Mobile-first development. Alvi owns Participant implementation and may run compatible, non-breaking forward-only Participant migrations on his local development database without per-batch joint review. Faiza synchronizes published changes and adapts Admin against the same canonical schema and migration history. Breaking shared changes still require joint review. Applied migrations and checksums remain immutable. The owner specifically authorized the six Participant Profile migrations at checkpoint `2f0402f73a8ec053b9470052984e681eb2fe3603`, including explicit demo catalog opt-in, for `127.0.0.1:3307/vault_ventures_mobile` on MariaDB 10.4.32. This scoped approval leaves wider G-10 / DEC-055 and unrelated decisions pending.
 
 | Field | Value |
 |---|---|
@@ -1970,6 +1974,16 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 **Dependencies:** OD-03, OD-11, DEC-038.
 
+**Owner-provided requirements (2026-11-21):**
+- Exactly two Admin accounts shall be pre-provisioned, with these distinct fixed email addresses:
+  - `fixed-admin-account-1`
+  - `fixed-admin-account-2`
+- Both accounts shall have equal Full Admin permissions.
+- Public Admin registration and in-app creation of additional Admin accounts are prohibited.
+- Passwords shall be securely hashed. Plaintext passwords and credentials shall not be hardcoded or committed to Git.
+
+These requirements constrain OD-09 but do not select the provisioning mechanism or resolve any linked security decision. OD-09 remains PENDING. G-10 and all unresolved security decisions retain their existing statuses.
+
 **Owner decision:** NOT YET DECIDED.
 
 ### OD-10 - Minimum R1 Admin feature inventory
@@ -2007,6 +2021,177 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 **Dependencies:** OD-03, OD-10, OD-02.
 
 **Owner decision:** NOT YET DECIDED.
+
+### Owner-approved consolidated limited Admin Login UI authorization — 2026-11-21
+
+**Status:** APPROVED FOR THE LIMITED SCOPE ONLY.
+
+**Decision IDs:** OD-02, OD-06, OD-10, OD-12, G-10 / DEC-055.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This owner approval authorizes only the presentation-only Admin Login and TOTP MFA UI scope below. It does not resolve any of these decisions generally or authorize other development.
+
+- **OD-02 — sequencing:** Admin Login UI presentation is the first Admin product-code task in this limited scope. Backend integration is deferred. OD-02 remains PENDING for the general backend roadmap and plan.
+- **OD-06 — test backend and hosting:** No test backend or hosting is needed for this presentation-only UI. OD-06 remains PENDING; Phase 0 backend and hosting are not resolved.
+- **OD-10 — limited R1 Admin scope:** For this limited scope, R1 Admin includes Login and TOTP MFA UI presentation. This does not approve other Admin features or resolve the full R1 Admin inventory. OD-10 remains PENDING.
+- **OD-12 — limited scaffold use:** Use the existing React + TypeScript + Vite scaffold only for this limited UI. This does not select or approve the final Admin frontend technology or specification. OD-12 remains PENDING outside this scope.
+- **G-10 / DEC-055 — scoped authorization:** This is an explicit, limited exception authorizing ONLY presentation-only product code in `apps/admin` for the Admin Login and TOTP MFA UI described here. It is not Option C or full-development authorization. G-10 remains PENDING for project-wide development and all other work.
+
+**Authorized presentation scope:** Admin Login form presentation and client-side validation; TOTP MFA verification UI; and a non-functional MFA-enrollment placeholder. Loading and error presentation are included.
+
+**Explicit exclusions:** Real authentication, successful-login behavior, mock authorization granting Admin access, API or backend integration, tokens, cookies, QR or secret generation, database writes, migrations, provisioning, participant/mobile changes, and all other Admin or project work.
+
+All original decision text and status lines remain unchanged. No unrelated PENDING status is resolved or altered by this limited authorization.
+
+### Owner-approved limited Admin Authentication backend development authorization — 2026-11-21
+
+**Status:** APPROVED FOR THE LIMITED BACKEND SCOPE ONLY.
+
+**Decision ID:** G-10 / DEC-055 — scoped backend extension.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This approval extends the 2026-11-21 limited Admin Login UI authorization to permit Faiza to develop only a DB-independent Admin authentication backend foundation in `services/api`.
+
+**Authorized scope:** An isolated Admin authentication module and route definitions; request validation; dependency-injected interfaces for Admin account lookup, TOTP MFA, session creation, session validation, revocation and logout; standardized fail-closed errors; and unit tests using in-memory fakes.
+
+**Explicit exclusions:** Database schema, migrations, seeders, provisioning, DB connections or writes, participant authentication changes, and changes outside `services/api`.
+
+**Security-decision boundary:** This authorization does not resolve or override OD-08, OD-09, OD-11, G-03, G-05, DEC-038, the API Contract, or any other PENDING decision. It does not authorize implementation or enablement of behavior that depends on those unresolved choices. No successful Admin login or session issuance is permitted in production before the required security decisions and real database integration are complete.
+
+G-10 remains PENDING for project-wide development and all work outside this limited backend scope. All original decision text and status lines remain unchanged.
+
+### Owner-approved limited Admin Dashboard presentation UI authorization — 2026-11-21
+
+**Status:** APPROVED FOR PRESENTATION-ONLY DASHBOARD UI ONLY.
+
+**Decision IDs:** G-10 / DEC-055, OD-10, OD-12.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This approval authorizes only the limited Admin Dashboard presentation UI described below. It does not resolve any of these decisions generally or authorize other development.
+
+**Authorized scope:** A responsive Dashboard shell; sidebar and mobile navigation; header; demo Admin profile; logout placeholder; AD-MOD-01 Overview presentation; AD-MOD-03 Verification Queue presentation; loading, empty and error states; and clearly labeled DEMO data.
+
+**Module and navigation boundary:** Only AD-MOD-01 Overview and AD-MOD-03 Verification Queue may appear in this limited UI. Unapproved or unavailable modules are omitted from navigation; no disabled or "coming soon" entries are shown, consistent with AD-IA-001 and AD-UX-013. No approval, rejection or request-more-information action is functional.
+
+**Scaffold:** The existing React + TypeScript + Vite scaffold may be used for this presentation scope only. This does not select or approve the final Admin frontend technology or specification.
+
+**Explicit exclusions:** Real Admin authentication, sessions, authorization, API calls, backend integration, database access, real Admin data, state-changing actions, other Admin modules, and all unrelated work.
+
+G-10 remains PENDING for project-wide development. OD-10 and OD-12 remain PENDING outside this limited scope. All other original decision text and PENDING statuses remain unchanged.
+
+### Owner-approved limited Admin Verification Queue backend foundation authorization — 2026-11-21
+
+**Status:** APPROVED FOR DB-INDEPENDENT FOUNDATION ONLY.
+
+**Decision IDs:** G-10 / DEC-055; AD-MOD-03; BE-ADM-003; BE-ADM-012.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This approval authorizes only a DB-independent, fail-closed Admin Verification Queue backend foundation in `services/api`.
+
+**Authorized scope:** An isolated Verification Queue backend module; strict structural request validation; dependency-injected repository and service interfaces for listing, request details and review decisions; fail-closed route foundations for API-E-095, API-E-096 and API-E-098; and unit tests using in-memory fakes.
+
+**Explicit exclusions:** Database integration, schema, migrations, seeders, evidence retrieval (API-E-097), real queue data, approval/rejection/request-more-information execution, audit writes, Admin authentication/session changes, participant authentication changes, and all other Admin or project work.
+
+This authorization does not resolve or override OD-10, AD-DEC-05, AD-DEC-08, OD-05, OD-08, OD-11, G-03, G-05, API-DEC-001, API-DEC-003 or any other PENDING decision. The foundation has no successful response and cannot return request data or execute a decision.
+
+G-10 remains PENDING for project-wide development. OD-10, AD-DEC-05, AD-DEC-08 and all other unresolved decisions retain their existing statuses.
+
+### Owner-approved Tier 1 Verification scoped development — 2026-11-28
+
+**Status:** APPROVED FOR SCOPED DEVELOPMENT WITH INJECTED IN-MEMORY DEPENDENCIES.
+
+The project owner approved the Tier 1 portions of OD-10 and AD-DEC-02, the AD-DEC-05 reason policy, the AD-DEC-08 concurrent review policy, the API-E-095/096/098 contracts and the Admin authorization design in the preceding proposal. This approval leaves the broader R1 Admin inventory and project-wide decisions in their existing states.
+
+- Tier 1 review supports approve, reject and request more information from pending. Only a request for more information can return to pending on applicant resubmission. Rejection is terminal and blocks a new application in R1. Suspended applicants remain visible in the queue and cannot receive a decision. Decision confirmation states the consequence before submission.
+- Each decision requires 1–500 Unicode code points of applicant-visible plain text after trimming. The scope excludes internal notes.
+- The first valid decision wins. A required decimal version is compared while the request is locked. A stale version returns `409 STALE_VERSION`; a matching version on a closed or ineligible request returns `409 CONFLICT`. Replays follow the same rules and add no audit entries.
+- API Contract §14.2 records the scoped development contract. Admin access requires an active Full Admin opaque session, completed MFA and the relevant review permission. Recovery-restricted sessions are excluded. Mutation verification is required, and authorization is rechecked before commit.
+- Shared verification and audit physical schemas require joint review with Alvi. The approval covers injected repository, transaction and audit interfaces with synthetic data. Production routes remain fail-closed, and migration execution, real sessions, evidence retrieval and Participant implementation changes fall outside this authorization.
+
+### Owner-approved Admin User Management and Overview scoped development — 2026-11-28
+
+**Status:** APPROVED FOR READ-ONLY DEVELOPMENT WITH SYNTHETIC REPOSITORIES.
+
+The owner authorizes read-only AD-MOD-02 under OD-10, covering the Participant directory, limited account detail, case-insensitive display-name search, role/tier/status filters and bounded pagination. AD-MOD-01 may consume a development API for AD-MET-001, AD-MET-002 and AD-MET-003. Require a valid Full Admin MFA session and the corresponding read permission. API Contract §14.4 defines the development responses.
+
+Suspend/restore, additional metrics, recent activity, audit retention, shared physical schema and production exposure remain pending. The remaining OD-10 and project-wide decisions retain their existing statuses.
+
+### Owner-approved Admin operations scoped development — 2026-11-28
+
+**Status:** APPROVED FOR ISOLATED DEVELOPMENT WITH SYNTHETIC REPOSITORIES.
+
+- OD-10 and AD-DEC-09: require confirmation and a reason for suspend/restore. Update synthetic account status, revoke existing synthetic sessions on suspension and write audit records atomically. Restore permits a new login and leaves revoked sessions revoked.
+- OD-10, DEC-031 and AD-DEC-06: permit post-publication review of Stage 1 teasers and listing status, with flag, suspend and restore actions that require reasons. Pre-publication approval remains outside this scope.
+- OD-10, AD-DEC-07 and BE-DEC-14: permit a read-only redacted Audit Log viewer with `audit:read`, search, filters and pagination. Recent activity displays the latest five events using the same authorization and projection.
+- OD-10 and DEC-040: permit distinct participant totals, active/suspended account counts, approved/rejected verification counts for an explicit date range, and role counts that count each account once in each applicable role.
+
+Effects on shared Participant sessions, listings, interests and Deals require joint review with Alvi. Audit retention, shared physical schema, production enablement and all wider decision scopes remain pending. See API Contract §14.5 for the development contract.
+
+### Owner-approved Admin persistence and security implementation scope — 2026-11-28
+
+**Status:** APPROVED FOR ADMIN-SPECIFIC SCOPED DEVELOPMENT.
+
+Use canonical DB-E003, Argon2id password hashing, and AES-256-GCM for TOTP secrets with an injected versioned key provider and rotation support. Bind atomic replay protection to the verified factor. Store exactly ten securely hashed single-use recovery codes and require TOTP re-enrollment after recovery. Use opaque server-side Admin sessions and exact Origin validation, session-bound CSRF, and Secure, HttpOnly, host-only cookies in the intended TLS environment. Rate-limiting storage must be atomic and fail closed. Keep migration credentials separate from application credentials. Real provisioning and emergency recovery require approval from both Alvi and Faiza.
+
+The approval permits Admin-specific adapters, crypto and security tests with injected dependencies. The concrete key provider, password policy, browser cookie compatibility and remaining runtime configuration and transport contracts still require approval. Shared schemas, Participant effects, Verification, Audit and Business dependencies still require joint review. The approval excludes migration execution, real provisioning and production enablement.
+
+### Owner-approved Admin-only Authentication security policies — 2026-11-21
+
+**Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; NOT IMPLEMENTATION AUTHORIZATION.
+
+**Decision IDs:** G-00 (narrow Admin-only exception), OD-08, OD-09, OD-11, G-03, G-05, DEC-038, API-DEC-002, API-DEC-005, G-10 / DEC-055.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+The project owner approves these Admin-only policies:
+
+- Admin authentication uses opaque server-side sessions in Secure, HttpOnly cookies instead of JWT. This is a narrowly scoped exception to G-00 for Admin only; participant JWT authentication and the project-wide G-00 decision are unchanged.
+- Admin sessions expire after 15 minutes of inactivity or 8 hours absolute.
+- Each Admin receives ten single-use recovery codes, displayed once. Only securely hashed codes are stored; use is atomic; regeneration revokes all previously issued codes.
+- Five failed logins for an account within 15 minutes trigger bounded progressive delay. Ten failed attempts from an IP within five minutes trigger rate limiting.
+- TOTP secrets are encrypted at rest. Use of a recovery code requires TOTP re-enrolment before full Admin access is granted.
+
+This approval does not resolve OD-08's interpretation of the original P0/P1 browser-cookie restriction. It does not resolve OD-09 provisioning or operator authority, key custody/provider, password policy, exact Origin/CSRF deployment configuration, recovery-code API shape, or migration-ledger verification. OD-08, OD-09, OD-11, G-03, G-05, DEC-038, API-DEC-002 and API-DEC-005 remain PENDING outside the exact Admin-only policies above. Their project-wide statuses are unchanged.
+
+G-10 / DEC-055 remains PENDING for project-wide development. This policy record does not authorize implementation, database changes, migrations, provisioning execution or deployment. Existing Admin Authentication routes remain fail-closed with 503 until implementation is separately authorized.
+
+**Database ownership and coordination:** Alvi owns shared database foundations; Faiza owns Admin-specific modules and migrations. Any shared-schema change requires joint PR review by Alvi and Faiza before execution.
+
+### Owner-approved Admin provisioning and emergency recovery dual-approval policy — 2026-11-21
+
+**Status:** APPROVED FOR THE ADMIN-ONLY APPROVAL REQUIREMENT BELOW; technical workflow details remain PROPOSED.
+
+**Decision IDs:** OD-09 (limited provisioning and emergency-recovery approval requirement); G-10 / DEC-055 (Admin-only scope).
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+The project owner approves the following Admin-only governance requirement:
+
+- Admin provisioning and emergency recovery require documented approval from both Alvi and Faiza before the operation.
+- Neither Alvi nor Faiza may independently authorize provisioning or emergency recovery. Both approvals must be separate and attributable to the named approvers.
+- The Admin population remains exactly the two owner-approved fixed accounts, with equal Full Admin permissions. Public self-registration, in-app creation of additional Admin accounts and a super-admin role are prohibited.
+
+This decision records the required joint approval; it does not authorize any particular provisioning or recovery operation, select its technical implementation, or authorize application/database changes. OD-09 remains PENDING for the provisioning mechanism and other unresolved details. G-10 remains PENDING project-wide; all other unresolved decisions retain their existing statuses.
+
+**PROPOSED dual-approval workflow — NOT APPROVED:** Create a unique request for one operation, identifying its type, target account(s), environment and reason without including credentials or secrets. Require Alvi and Faiza to approve the same immutable request through a separately attributable, authenticated channel. The verification mechanism and approved channel remain PENDING. Permit execution only after both approvals are verified and recorded; bind approvals to that exact request, prevent reuse or modification, and fail closed on missing, mismatched, rejected or invalid approvals. Record approver identity, timestamp, request identifier, operation, outcome and audit correlation in the approved audit system without recording secrets. Approval expiry duration remains PENDING; once an approval/request expires, do not execute it—close the request and require a new request with fresh approvals from both Alvi and Faiza. Any change to the request requires new approvals.
+
+The proposed workflow does not approve an executor, approval technology/channel, expiry interval, audit schema or recovery procedure. These technical details require separate approval before implementation or use. No individual approval can substitute for the required joint authorization.
 
 ## 15. Revision 6 feature governance and integration
 
@@ -2398,6 +2583,39 @@ All cards in this section have **Status: PENDING**. Their recommendations are pr
 | DEC-002, 021, 023, 024, 032, 033, 036, 037 | Reserved | No content in the sources; not decisions. |
 
 ## 19. Approval log
+
+**Phase 01 Step 01.5 scoped G-05 / DEC-053 approval (2026-12-01, Asia/Dhaka).** After a successful Participant password reset, revoke all existing sessions and refresh credentials for that account and reject their access tokens. Update the password, consume the recovery code and revoke sessions in one transaction. Preserve account and profile data and require a fresh Sign In. Live SMTP remains disabled. Broader G-05 policy remains pending.
+
+**Phase 01 Step 01.4 authorization and G-04 / DEC-052 decision (2026-11-30, Asia/Dhaka).** The owner authorized progression to Forgot Password and selected Option C: an emailed one-time code entered in the mobile app for both email verification and password recovery. For password recovery, reuse the approved Step 01.3 limits: six-digit code, ten-minute lifetime, 60-second resend cooldown, five deliveries and ten confirmation attempts per account per rolling hour, and five confirmation attempts per code. Keep recovery credentials and quota records separate from Email Verification credentials. This approval covers recovery request issuance only in Step 01.4; code confirmation and password change remain Step 01.5. Live email and physical-device acceptance remain deferred.
+
+**Phase 01 Step 01.3 authenticated Email OTP preparation (2026-11-30, Asia/Dhaka).** The owner approved six-digit OTPs with a ten-minute lifetime, a 60-second resend cooldown, five delivery requests and ten confirmation attempts per account per rolling hour, and five confirmation attempts per OTP. Use keyed hashing, invalidate the previous OTP on resend, consume a successful OTP atomically with the email verification timestamp, and return Retry-After for throttling. This scoped G-04 / DEC-052 approval covers Email OTP preparation only. Live delivery remains deferred and the Password Recovery completion contract remains pending.
+
+**Phase 01 Step 01.3 email delivery deferral (2026-11-30, Asia/Dhaka).** The owner requested preparation for Email OTP Verification with isolated test delivery and deferred live email delivery configuration and testing. Keep live delivery disabled, preserve Tier 0 and existing permitted unverified-user workflows, and require successful verification before setting the email verification timestamp. This direction does not approve SMTP provider selection, Password Recovery, or the unresolved OTP API and policy parameters under G-04 / DEC-052.
+
+**Phase 01 Step 01.2 Participant Sign In throttling (2026-11-29, Asia/Dhaka).** The owner approved 5 attempts per normalized email and client IP and 30 attempts across emails per client IP, each in a 60-second window. Enforce before credential checking and return generic HTTP 429 with Retry-After. Counters expire without changing account status. This approval applies only to Participant Sign In.
+
+**Phase 01 Step 01.1 acceptance (2026-11-29, Asia/Dhaka).** The owner reported completing physical testing and accepted Sign Up & Role Selection. Phase 01 Step 01.2 Sign In was assigned separately.
+
+**Phase 01 Step 01.1 local MVP implementation approval (2026-11-29, Asia/Dhaka).** The owner approved additive Participant schema fields under existing migration governance, reuse of canonical profile fields, and restricted read-only public signup catalogs. The local demo uses the readable existing DEMO_TERMS and DEMO_SIMULATION versions with separate unchecked acceptances. New signup passwords require at least 12 characters, uppercase, lowercase and a number on client and server. Existing credentials remain valid. Signup creates a Tier 0 unverified account and requires explicit Sign In. Email and phone verification remain in their subsequent steps, subject to their applicable decisions. Final legal text and broader production decisions remain open.
+
+**Phase 01 Step 01.1 — owner-approved registration structure (2026-11-29, Asia/Dhaka).** The participant Sign Up wizard uses the four steps below. This scoped direction supersedes the earlier option of deferring these minimum fields until after first sign-in.
+
+1. Select exactly one starting role from Founder, Investor and Skilled Professional.
+2. Require full name, email address, phone number, location, password and password confirmation.
+3. Require the selected role's minimum information. Founder: current occupation, industry and relevant experience. Investor: investor category, BDT investment budget range, preferred industries and preferred business stage. Skilled Professional: professional title, primary skills, experience level and availability.
+4. Review entered information, allow corrections, collect separate Terms of Service and simulation disclaimer acceptances, and create the account.
+
+Persist the account, starting membership, personal information, initial role profile and both consent records atomically. Make the captured information available in the user's profile. Keep mandatory Sign In after registration and apply verification according to the approved verification contract when available. The structure does not resolve G-04/DEC-052, DEC-016/OD-04, BE-DEC-04 or BC-15, and does not approve additional data collection or a breaking shared API or schema change.
+
+**Step 02.9 owner approval (Participant mobile scope).** Authenticated participants may change their password using their current password, a new password and matching confirmation. Verify the current password under the account lock, throttle attempts, apply existing password complexity and Argon2id, and atomically revoke all participant sessions and refresh families when changing the password. Require fresh sign-in. No email code or SMTP is required. Broader G-05 production policy remains pending.
+
+**Step 02.6 owner approval (Participant mobile scope).** Founder and Skilled Professional experience entries support role, organisation, industry, start/end dates, current status, and responsibilities or achievements. Preserve legacy month durations without inferring dates. Both roles may manage ordered professional projects with required title and contribution and optional year, description, catalog skills and validated HTTP/HTTPS link. Experience and projects remain owner-only and active-role scoped. This approval does not extend to public/disclosed profiles, Business listings, Investor financial portfolios, education, certifications or uploads. Compatible additive migrations follow Participant local governance.
+
+**Step 3.7 owner-directed demo role behavior (2026-11-28):** For the local demo, use DEC-005 option B behavior (switch and add roles) and G-06 / DEC-047 option A behavior (persist the selected membership on the account). Only Founder, Investor and Skilled Professional are eligible. Existing single-role accounts need no initial selection. Role removal remains out of scope. Enable with `PROFILE_ROLES_DEMO_ENABLED=true` after schema review and execution authorization. These local demo instructions do not close the broader decision cards. Other-participant profile visibility stays owner-only until an allowed-field and access-condition contract is defined.
+
+**Step 3.7 local demo direction (2026-11-28):** The owner delegated a provisional, server-calculated profile checklist (BE-USR-008 / PRO-006). Enable only with `PROFILE_COMPLETION_DEMO_ENABLED=true`. Score is the rounded share of completed checklist items. Common items are display name and biography. Founder adds structured experience. Investor adds investor type, available amount and valid range, industries, stage and risk. Professional adds structured experience, skill with proficiency, availability with a date and compensation expectations applicable to the selected compensation type. Photo, verification, readiness and optional fields do not count. The formal completion formula, DEC-005 and G-06 retain their existing statuses.
+
+**Step 3.6 local university demo direction (2026-11-28):** The owner supplied provisional industry, stage, risk, skill and proficiency catalogs for participant profiles (BE-DEC-10). This direction applies to the local demo only. The owner also directed owner-only JPEG/PNG/WebP profile photos, up to 5 MB, with controlled local filesystem storage and a database reference (OD-05/API-DEC-006, demo scope). The broader file-storage, catalog governance and G-09/DEC-006 decisions retain their existing statuses. Shared migrations require Alvi and Faiza review and separate execution authorization.
 
 Entries for G-01, OD-01, OD-03 and OD-07 were approved by the owner at conversation level (message sent 23:05, Asia/Dhaka, 2026-11-15) and recorded in this revision on the owner's instruction (message sent 23:17). Only the items with filled rows are approved.
 

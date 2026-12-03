@@ -30,10 +30,10 @@ after(async () => {
   }
 });
 
-async function post(path, body) {
+async function post(path, body, headers = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 
@@ -64,6 +64,35 @@ test('existing health endpoint remains functional', async () => {
     success: true,
     message: 'Vault Ventures API is running',
   });
+});
+
+test('email OTP request and confirmation both require a participant session', async () => {
+  assert.equal((await post('/api/v1/auth/email-verification-requests', {})).response.status, 401);
+  assert.equal((await post('/api/v1/auth/email-verifications', { code: '000000' })).response.status, 401);
+});
+
+test('password recovery validates public requests and keeps delivery disabled without loading the database', async () => {
+  const valid = { email: 'participant@example.test' };
+  const unknown = await post('/api/v1/auth/password-reset-requests', valid);
+  const known = await post('/api/v1/auth/password-reset-requests', valid);
+  assert.equal(unknown.response.status, 503);
+  assert.equal(known.response.status, unknown.response.status);
+  assert.deepEqual(unknown.payload.error, known.payload.error);
+  assert.equal(unknown.payload.error.code, 'EMAIL_DELIVERY_UNAVAILABLE');
+  assert.equal(unknown.response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(require.cache[require.resolve('../src/config/database')], undefined);
+
+  const invalid = await post('/api/v1/auth/password-reset-requests', { email: 'not-an-email' });
+  assertValidationError(invalid, 'email');
+  const tooLong = await post('/api/v1/auth/password-reset-requests', {
+    email: `${'a'.repeat(243)}@example.test`,
+  });
+  assertValidationError(tooLong, 'email');
+  assertValidationError(await post('/api/v1/auth/password-reset-requests', {
+    email: valid.email,
+    password: 'Must not be accepted',
+  }), 'password');
+  assert.equal((await post('/api/v1/auth/password-resets', { code: '123456', password: 'NotImplemented9' })).response.status, 400);
 });
 
 test('valid registration reaches the not-implemented boundary', async () => {
@@ -99,6 +128,35 @@ test('logout requires a participant access credential', async () => {
 test('refresh validates the provisional extension payload', async () => {
   const result = await post('/api/v1/auth/refresh', { refreshToken: 'short' });
   assertValidationError(result, 'refreshToken');
+});
+
+test('participant profile endpoint requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/me/profile`);
+  const payload = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(payload.error.code, 'AUTHENTICATION_REQUIRED');
+  assert.match(payload.meta.requestId, /^req_/);
+});
+
+test('photo retrieval, upload and deletion reject anonymous requests', async () => {
+  for (const method of ['GET', 'PUT', 'DELETE']) {
+    const response = await fetch(`${baseUrl}/api/v1/me/profile/photo`, { method });
+    assert.equal(response.status, 401);
+  }
+});
+
+test('held roles cannot be read without participant authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/me/roles?accountId=another-account`);
+  assert.equal(response.status, 401);
+});
+
+test('enrollment and role switching both require participant authentication', async () => {
+  for (const [method, route] of [['POST', 'roles'], ['PUT', 'active-role']]) {
+    const response = await fetch(`${baseUrl}/api/v1/me/${route}`, {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roleCode: 'investor' }),
+    });
+    assert.equal(response.status, 401);
+  }
 });
 
 test('registration rejects a missing email', async () => {
@@ -180,4 +238,71 @@ test('auth boundary never loads the database module', async () => {
 
   const databasePath = require.resolve('../src/config/database');
   assert.equal(require.cache[databasePath], undefined);
+});
+
+test('login route throttles normalized email despite spoofed forwarding headers', async () => {
+  for (let i = 0; i < 6; i += 1) {
+    const result = await post('/api/v1/auth/login', {
+      email: i % 2 ? ' THROTTLE@example.test ' : 'throttle@example.test',
+      password: 'synthetic-test-value',
+    }, { 'X-Forwarded-For': `192.0.2.${i + 1}`, Forwarded: `for=192.0.2.${i + 1}` });
+    assert.equal(result.response.status, i < 5 ? 503 : 429);
+    if (i < 5) continue;
+    assert.deepEqual(result.payload.error, {
+      code: 'RATE_LIMITED', message: 'Too many sign-in attempts. Try again later.', fields: [],
+    });
+    const retry = Number(result.response.headers.get('Retry-After'));
+    assert.ok(retry >= 1 && retry <= 60);
+    assert.equal(result.response.headers.get('Cache-Control'), 'no-store');
+  }
+  assert.equal((await post('/api/v1/auth/refresh', {})).response.status, 400);
+});
+
+test('login limiter enforces the IP-wide cap and expires without extending the window', () => {
+  const { createLoginRateLimit } = require('../src/modules/auth/login-rate-limit');
+  let time = 0;
+  const limit = createLoginRateLimit(() => time);
+  function attempt(email, remoteAddress = '::ffff:192.0.2.1') {
+    const headers = {};
+    let status;
+    limit({ body: { email }, socket: { remoteAddress } }, {
+      setHeader: (name, value) => { headers[name] = value; },
+    }, (error) => { status = error?.status ?? 200; });
+    return { status, retry: headers['Retry-After'] };
+  }
+  for (let i = 0; i < 30; i += 1) {
+    assert.equal(attempt(`user${i}@example.test`).status, 200);
+  }
+  assert.deepEqual(attempt('other@example.test', '192.0.2.1'), { status: 429, retry: '60' });
+  assert.equal(attempt('other@example.test', '192.0.2.2').status, 200);
+  time = 59_999;
+  assert.deepEqual(attempt('other@example.test'), { status: 429, retry: '1' });
+  time = 60_000;
+  assert.equal(attempt('other@example.test').status, 200);
+});
+test('authenticated password change rolls back when revocation fails', async () => {
+  const { createPasswordChange } = require('../src/modules/auth/password-change');
+  const failure = new Error('Synthetic revocation failure');
+  const sequence = [];
+  const handler = createPasswordChange({
+    hasher: { verify: async () => true, hash: async () => 'fixture-hash' },
+    getPool: () => ({ getConnection: async () => ({
+      beginTransaction: async () => sequence.push('begin'),
+      execute: async (sql) => {
+        if (sql.startsWith('SELECT password_hash')) return [[{ status: 'active', password_hash: 'old-hash' }]];
+        if (sql.startsWith('SELECT id FROM auth_sessions')) return [[{ id: 1 }]];
+        if (sql.startsWith('SELECT version')) return [[]];
+        if (sql.startsWith('UPDATE accounts')) { sequence.push('update'); return [[]]; }
+        throw failure;
+      },
+      rollback: async () => sequence.push('rollback'),
+      commit: async () => sequence.push('commit'),
+      release: () => sequence.push('release'),
+    }) }),
+  });
+  const req = { auth: { sessionId: 'test-session', participant: { account_db_id: 1 } }, body: {
+    currentPassword: 'old-fixture', newPassword: 'NewFixture123', confirmPassword: 'NewFixture123',
+  } };
+  await handler(req, { setHeader() {}, status() { assert.fail('No success response on rollback'); } }, (error) => assert.equal(error, failure));
+  assert.deepEqual(sequence, ['begin', 'update', 'rollback', 'release']);
 });

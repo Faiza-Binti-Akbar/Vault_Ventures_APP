@@ -1,12 +1,59 @@
-import { demoRegistrationConsents } from '../config/demoConsents';
-
 type ParticipantRole = 'founder' | 'investor' | 'professional';
 
 type RegistrationInput = {
   email: string;
   password: string;
   role: ParticipantRole;
+  details: Record<string, string | number | string[]>;
+  consents: { documentCode: string; version: string }[];
 };
+
+export type SignupResources = {
+  catalogs: Record<string, { code: string; label: string }[]>;
+  documents: { documentCode: string; version: string; title: string; body: string }[];
+};
+
+export async function getSignupResources(): Promise<SignupResources> {
+  return readEnvelope(await fetch(`${apiBaseUrl()}/api/v1/auth/signup-resources`));
+}
+
+export async function changeParticipantPassword(
+  authenticatedFetch: (url: string, init: RequestInit) => Promise<Response>,
+  fields: { currentPassword: string; newPassword: string; confirmPassword: string },
+): Promise<void> {
+  const response = await authenticatedFetch(`${apiBaseUrl()}/api/v1/auth/password-change`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
+  });
+  if (response.status !== 204) {
+    await readEnvelope(response);
+    throw new Error('The password change could not be confirmed.');
+  }
+}
+
+export async function submitEmailVerification(
+  authenticatedFetch: (url: string, init: RequestInit) => Promise<Response>,
+  code?: string,
+) {
+  const route = code === undefined ? 'email-verification-requests' : 'email-verifications';
+  const response = await authenticatedFetch(`${apiBaseUrl()}/api/v1/auth/${route}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(code === undefined ? {} : { code }),
+  });
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('Retry-After'));
+    return { retryAfter: Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60 };
+  }
+  return readEnvelope<{ emailVerified?: boolean; resendAfter?: number; retryAfter?: number }>(response);
+}
+
+export function requestPasswordRecovery(email: string): Promise<{ expiresIn: number; resendAfter: number }> {
+  return authPost('/api/v1/auth/password-reset-requests', { email: email.trim().toLowerCase() });
+}
+
+export function resetParticipantPassword(email: string, code: string, newPassword: string): Promise<{ changedAt: string }> {
+  return authPost('/api/v1/auth/password-resets', { email: email.trim().toLowerCase(), code, newPassword });
+}
 
 export type RegisteredAccount = {
   accountId: string;
@@ -42,7 +89,12 @@ type ErrorEnvelope = {
 };
 
 export class RegistrationApiError extends Error {
-  constructor(message: string, readonly fieldErrors: Record<string, string> = {}) {
+  constructor(
+    message: string,
+    readonly fieldErrors: Record<string, string> = {},
+    readonly status?: number,
+    readonly code?: string,
+  ) {
     super(message);
     this.name = 'RegistrationApiError';
   }
@@ -72,6 +124,8 @@ async function readEnvelope<T>(response: Response): Promise<T> {
     throw new RegistrationApiError(
       apiError?.message ?? 'The request could not be completed.',
       fieldErrors,
+      response.status,
+      apiError?.code,
     );
   }
   const data = (envelope as { data?: T }).data;
@@ -122,6 +176,12 @@ export async function getParticipant(accessToken: string): Promise<ParticipantAc
   return readEnvelope<ParticipantAccount>(response);
 }
 
+export async function getAuthenticatedParticipant(
+  authenticatedFetch: (path: string) => Promise<Response>,
+): Promise<ParticipantAccount> {
+  return readEnvelope<ParticipantAccount>(await authenticatedFetch(`${apiBaseUrl()}/api/v1/me`));
+}
+
 export async function registerParticipant(input: RegistrationInput): Promise<RegisteredAccount> {
   let response: Response;
   try {
@@ -132,7 +192,8 @@ export async function registerParticipant(input: RegistrationInput): Promise<Reg
         email: input.email.trim().toLowerCase(),
         password: input.password,
         roles: [input.role],
-        consents: demoRegistrationConsents,
+        details: input.details,
+        consents: input.consents,
       }),
     });
   } catch (error) {
@@ -156,6 +217,8 @@ export async function registerParticipant(input: RegistrationInput): Promise<Reg
     throw new RegistrationApiError(
       apiError?.message ?? 'Registration could not be completed. Please try again.',
       fieldErrors,
+      response.status,
+      apiError?.code,
     );
   }
 

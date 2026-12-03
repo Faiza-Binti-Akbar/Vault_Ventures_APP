@@ -109,6 +109,26 @@ Tier 1 submission and separate Web Admin review are mandatory R1 capability unde
 
 ---
 
+### Step 02.1 Participant cover photo
+
+`GET`, `PUT` and `DELETE /api/v1/me/profile/cover` reuse the existing private profile-photo contract. The participant session determines the owner. GET returns the existing media envelope or null data. PUT accepts uncompressed plain-text Base64 for JPEG, PNG or WebP up to 5 MB and returns the saved media envelope. DELETE returns 204. Responses are private and no-store. Profile-picture operations remain at `/api/v1/me/profile/photo`.
+
+The owner-only profile response includes `profileFields.phoneVerified` when signup profile fields are available. It is derived from the saved phone and verification timestamp. Profile PATCH cannot set phone or verification fields.
+
+Step 02.2 Profile GET and PATCH expose `headline` for the active role and `location` for the account. Founder headline maps to signup occupation and Skilled Professional headline maps to signup title. Investor headline is optional and independent of investor category and location preference. PATCH accepts up to 120 characters for headline and 160 for location after trimming. Null or blank clears the field.
+
+Step 02.3 Founder Profile exposes `primaryIndustryCode` and the existing `signupIndustry` label from the same catalog reference used at signup. Founder PATCH accepts an active industry code or null to clear the selection, and `relevantExperience` up to 2,000 characters after trimming. Both values are scoped to the active Founder membership. Structured prior experience retains its existing contract.
+
+Step 02.5 Professional Profile exposes and accepts `primarySkillCodes` and `experienceLevel` on the existing owner-only GET/PATCH contract. Primary codes use the signup skill references and an empty list clears the selection. Overall experience uses the existing signup level catalog and null clears it. Per-skill proficiency remains independently editable through `skills`.
+
+Step 02.6 expands Founder and Skilled Professional `experiences` with `organisation`, `industryCode`, `startDate`, `endDate`, `current` and `description`. Dates use YYYY-MM-DD. A current entry cannot have an end date, and an end date cannot precede a supplied start date. Legacy `durationMonths` stays independent. Owner-only `projects` entries contain `title`, `contribution`, optional `year`, `description`, `skillCodes` and HTTP/HTTPS `url` without credentials. Lists are replaced in submitted order only when present. Investor PATCH rejects both lists. No server-side external URL fetch is performed.
+
+Step 02.7 uses the existing scoped demo role contract. `POST /me/roles` accepts only `roleCode`, initializes the new role profile transactionally, and leaves the previous role active. Duplicate enrollment returns 409. `PUT /me/active-role` accepts only `roleCode`, rejects unheld memberships, and persists the account selection. Profile PATCH sends `X-Profile-Role` to reject a stale editor after a switch. Role removal is outside the demo scope.
+
+Step 02.8 adds `completeness.actions` in demo mode. Each item includes the existing missing-item label and an editor section (`personal`, `experience`, `investor` or `professional`). Existing percentage and missing labels remain compatible. Profile and media remain owner-only. No visibility or notification preference write contract is enabled.
+
+Step 02.9 adds authenticated `POST /api/v1/auth/password-change` with `currentPassword`, `newPassword` and `confirmPassword`. It returns 204 only after commit and revocation of all sessions for that account. Invalid fields or incorrect current credentials return 400; revoked sessions return 401. The local API permits five authenticated attempts per account per minute and returns 429 with Retry-After when limited. No email code is used.
+
 ## 6. Businesses and discovery
 
 Founders create private drafts and edit owned resources. Explicitly delegated members may edit only exact Business/resource/action grants; publish, delete, ownership transfer and other ownership-sensitive delegation remain PENDING. DEC-031 does not establish mandatory Admin publication approval. Discovery returns published teasers only; protected sections/files are stage-filtered. Scores never grant access.
@@ -161,7 +181,114 @@ Notifications are reauthorized and safely minimized at read time. Preferences ar
 
 Admin authentication is internal and separately provisioned; provisioning method remains PENDING. R1 necessarily supports Tier 1 queue, evidence review and atomic approve/reject/request-more-information with reason and audit. OD-10 governs the exact wider R1 inventory. Admin cannot register publicly, impersonate, join a Business, grant itself Business permissions, edit participant content/figures, submit/attest reports, confirm agreements or access private conversations by default.
 
+### 14.1 Admin Authentication API — DB-independent foundation contract
+
+**Status:** APPROVED FOR DB-INDEPENDENT FOUNDATION ONLY.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This scoped approval covers only the seven routes below and their request validation and fail-closed foundation responses. It does not approve future successful authentication behavior or alter any other endpoint or decision status.
+
+All requests reject unknown query parameters. JSON request bodies must be objects with only the listed fields; malformed JSON, non-object bodies, invalid fields or unexpected fields return 400 `VALIDATION_FAILED`. Email is trimmed for validation, must match the email format and be at most 254 characters. Password is required, 1–1024 characters, and is not trimmed or normalized. `totpCode` must be exactly six ASCII digits. These limits and body schemas are part of this foundation contract only.
+
+| Method and route | Foundation request fields and validation | Foundation response |
+|---|---|---|
+| POST `/api/v1/admin/auth/login` | JSON object: required `email` string and required `password` string; reject unknown fields. | No success response. Invalid request: 400 `VALIDATION_FAILED`; valid request: 503 `FEATURE_NOT_ENABLED`; unexpected error: 500 `INTERNAL_ERROR`. |
+| POST `/api/v1/admin/auth/mfa/enrollment/start` | No fields; accept no body or an empty JSON object only. | Same foundation statuses; no enrollment starts. |
+| POST `/api/v1/admin/auth/mfa/enrollment/confirm` | JSON object: required `totpCode` string of exactly six ASCII digits; reject unknown fields. | Same foundation statuses; code is not verified. |
+| POST `/api/v1/admin/auth/mfa/verify` | JSON object: required `totpCode` string of exactly six ASCII digits; reject unknown fields. | Same foundation statuses; code is not verified. |
+| POST `/api/v1/admin/auth/refresh` | No fields; accept no body or an empty JSON object only. | Same foundation statuses; no refresh occurs. |
+| GET `/api/v1/admin/auth/session` | No body or query parameters. | Same foundation statuses; no session is read or returned. |
+| POST `/api/v1/admin/auth/logout` | No fields; accept no body or an empty JSON object only. | Same foundation statuses; no session is revoked. |
+
+For these seven foundation routes only, 503 `FEATURE_NOT_ENABLED` is the approved status-specific override to the general 501 mapping in §2.2; the existing error code and common envelope are unchanged. The valid-request response is `{"error":{"code":"FEATURE_NOT_ENABLED","message":"Admin authentication is not enabled","fields":[]},"meta":{"requestId":"req_demo"}}`. Validation and unexpected-error responses use the common error envelope in §2.1; internal details are never returned.
+
+There is no 2xx response in this foundation. Future challenge, enrollment, session, refresh and logout success responses, challenge binding, credential transport and all associated authentication behavior remain undefined here and require the relevant security/API decisions before implementation. This section does not resolve OD-08, OD-09, OD-11, G-03, G-05, DEC-038, API-DEC-002, API-DEC-014 or any other PENDING item. G-10 remains PENDING for project-wide development.
+
+### 14.2 Admin Verification Queue API — DB-independent foundation contract
+
+**Status:** APPROVED FOR DB-INDEPENDENT FOUNDATION ONLY.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This scoped approval covers only the request structure and fail-closed foundation behavior for API-E-095, API-E-096 and API-E-098. The current `/api/v1/admin` prefix follows the existing application mount for this foundation only; it does not resolve API-DEC-001 or select project-wide URL versioning.
+
+For these routes, malformed JSON, non-object JSON, unexpected fields, repeated query values, unsupported query parameters or invalid structural types return 400 `VALIDATION_FAILED`. Errors use the common §2.1 envelope with the request ID. Structurally valid requests return 503 `FEATURE_NOT_ENABLED`; unexpected failures return 500 `INTERNAL_ERROR`. For these three routes only, 503 is the approved status-specific override to the general 501 mapping in §2.2; the common error taxonomy is otherwise unchanged. No route has a 2xx response. No request reads a repository, returns queue data, authenticates or authorizes a caller, or executes a decision. The routes grant no access; any future enabled behavior requires its approved Admin authorization mechanism.
+
+| Method and route | Permitted foundation request shape | Foundation response |
+|---|---|---|
+| GET `/api/v1/admin/verification-requests` | No body. Query keys only: optional `cursor` string; optional `limit` positive integer; optional `status` string; optional `submittedFrom` and `submittedTo` RFC 3339 timestamp strings. Each key may occur once. No default or maximum page size, cursor decoding, status enumeration/filtering, date-range semantics or sorting is implemented. `sort` is not accepted while its enum remains undefined. | No list or page data. Structurally valid request: 503 `FEATURE_NOT_ENABLED`. |
+| GET `/api/v1/admin/verification-requests/{requestId}` | Non-empty opaque `requestId` path string. No body or query parameters. | No detail or evidence metadata. Structurally valid request: 503 `FEATURE_NOT_ENABLED`. |
+| POST `/api/v1/admin/verification-requests/{requestId}/decision` | Non-empty opaque `requestId` path string. JSON object with required non-empty `decision` string, required non-blank `reason` string and optional `expectedVersion` string; no other fields. Decision values, reason length/content policy and version semantics are not validated or applied. No query parameters. | No decision or state change. Structurally valid request: 503 `FEATURE_NOT_ENABLED`. |
+
+This foundation does not define a `VerificationQueueItem` or detail response schema, filter behavior, pagination behavior, decision enum, reason policy, optimistic locking, idempotency behavior, audit writes or authentication transport. API-E-097 evidence retrieval is excluded. These behaviors remain subject to the existing pending decisions and a future approved contract. G-10 remains PENDING for project-wide development; OD-10, AD-DEC-05, AD-DEC-08 and all other unresolved decisions retain their existing statuses.
+
+#### Scoped development contract approved 2026-11-28
+
+The following success contract is approved for injected development and tests. The mounted production foundation contract above continues to apply until persistence and runtime security are authorized and ready.
+
+| Endpoint | Scoped development contract |
+|---|---|
+| API-E-095 | Returns `200` with `data: { items, nextCursor }`. Queue is pending-only, ordered by `submittedAt` then `requestId` ascending. The default limit is 25 and maximum is 100. Optional `status` accepts `pending`. `submittedFrom` is inclusive and `submittedTo` is exclusive. The opaque cursor binds the sort position and date filters. Each item contains `requestId`, `applicantDisplayName`, `applicantSuspended`, `requestedTier`, `status` and `submittedAt`. |
+| API-E-096 | Returns `200` with the summary fields plus `applicantNotes`, decimal-string `version`, nullable `decisionReason` and nullable `decidedAt`. Evidence retrieval and metadata require separate approval. |
+| API-E-098 | Requires `decision` (`approve`, `reject` or `request_more_information`), `reason` (1–500 Unicode code points after trimming), and decimal-string `expectedVersion`. Returns `200` with the updated detail. Stale versions return `409 STALE_VERSION`; a matching version on a closed or ineligible request returns `409 CONFLICT`. |
+
+All responses use the standard envelope with `meta.requestId`. Missing or invalid Admin sessions return `401`. Missing queue permission returns `403`; protected requests that are inaccessible or absent return `404`. Mutations require Origin/CSRF verification and a fresh authorization check before commit. Local development injects a synthetic session and verifies local origin. Production Origin and CSRF configuration remains pending.
+
+For local development, supply `ADMIN_DEVELOPMENT_EMAIL` using an `@example.test` identity and `ADMIN_DEVELOPMENT_PASSWORD` using a separate synthetic password of 16–1024 characters through process environment. Run `npm.cmd run dev:admin-verification` in `services/api` and `npm.cmd run dev:verification` in `apps/admin`, then open `http://127.0.0.1:5173`. The instance starts with synthetic records and resets on restart.
+
+### 14.3 Admin-only Authentication security policies
+
+**Status:** APPROVED FOR THE ADMIN-ONLY POLICIES BELOW; production route behavior remains fail-closed.
+
+**Approver:** Project owner.
+
+**Date:** 2026-11-21.
+
+This subsection records the approved Admin-only security policies; it does not authorize implementation or change the fail-closed behavior in §14.1. Until implementation is separately authorized, every structurally valid request to the seven §14.1 foundation routes continues to return 503 `FEATURE_NOT_ENABLED`; no Admin authentication success response is permitted.
+
+- Admin sessions use opaque server-side session credentials in Secure, HttpOnly cookies instead of JWT. This is a narrow Admin-only exception to the G-00 JWT family; participant authentication remains unchanged. The common success/error envelopes and request ID remain in effect.
+- Admin sessions expire after 15 minutes idle or 8 hours absolute.
+- Login rate limiting: five failed logins for an account within 15 minutes trigger bounded progressive delay; ten failed attempts from an IP within five minutes trigger rate limiting. The response uses the common `429 RATE_LIMITED` error. Limiter storage and exact delay schedule remain PENDING.
+- TOTP secrets are encrypted at rest. Recovery codes: ten per Admin, displayed once, securely hashed, atomically consumed, and revoked on regeneration. A valid recovery code does not grant full Admin access until TOTP is re-enrolled.
+
+The following contract details remain PENDING: interpretation of the original P0/P1 browser-cookie restriction; cookie attributes beyond `Secure` and `HttpOnly`; session identifier rotation and refresh semantics; exact Origin allowlist and CSRF protocol/deployment configuration; password policy; encryption algorithm, key custody and provider; provisioning/operator authority; recovery-code and enrollment request/response shapes and routes; and API-DEC-002/API-DEC-005 decisions outside this Admin-only scope. No production recovery-code endpoint or successful response is approved by this subsection. G-10 remains PENDING project-wide.
+
+The explicit loopback development server exercises approved policy with injected in-memory dependencies under `/api/dev/admin-auth`. It uses a synthetic identity, local Origin validation and `HttpOnly` development cookies over loopback HTTP, with encrypted factors and hashed recovery/session credentials held in process memory. The development transport, crypto configuration, delay schedule and request shapes are test choices. Production §14.1 serves its existing fail-closed responses.
+
+The Admin-specific scoped approval selects Secure, HttpOnly, host-only cookies, exact HTTPS Origin checks and session-bound CSRF verification for the intended production deployment. A reusable verifier accepts injected token storage and explicit cookie settings. Cookie compatibility, exact deployed configuration, issuance contracts, the real rate-limit backend and production enablement remain gated.
+
 ---
+
+### 14.4 Admin User Management and Overview read-only development contract
+
+The scoped approval permits these loopback development APIs with synthetic repositories. A current active Full Admin session, completed MFA and the corresponding read permission are required. All responses use the standard envelope, request ID and `Cache-Control: no-store`. Invalid filters return `400`, missing sessions return `401`, denied collection access returns `403` and missing or inaccessible details return `404`.
+
+| Development route | Request and response |
+|---|---|
+| GET `/api/dev/admin/users` | Optional `q` is a case-insensitive trimmed display-name substring of up to 120 Unicode code points. Optional `role` is `founder`, `investor` or `professional`; `tier` is 0–2; `status` is `active` or `suspended`. These filters combine with AND. `page` is a positive integer (default 1), and `limit` is 1–100 (default 25). Sort by registration time descending and public account ID ascending. Returns `{ items, page, hasNext }`; items contain `accountId` (public ID), nullable `displayName`, `roles`, `status`, `verificationTier` and `createdAt`. |
+| GET `/api/dev/admin/users/{accountId}` | Returns the directory fields plus `emailVerified` and `phoneVerified` booleans. Raw contact values, credentials, participant profile content, evidence and audit history are excluded. |
+| GET `/api/dev/admin/overview` | Returns `pendingVerifications` (pending Tier 1 requests), `newParticipants` (distinct participant accounts created from `now − 7 days` inclusive to `now` exclusive) and `oldestPendingSeconds` (elapsed seconds since the oldest pending Tier 1 submission). A failed data source yields null for its metrics. A valid empty count is 0; with no pending requests the waiting time is null. |
+
+The development service accepts no request body on these routes. Unknown or repeated query parameters are rejected. Detail and Overview accept no query parameters. Production mounts no route for these development endpoints.
+
+### 14.5 Scoped Admin operations development contract
+
+The following same-origin routes are mounted by the loopback development server under `/api/dev/admin`. Responses use the standard envelope and `Cache-Control: no-store`. Require a current Full Admin MFA session, the named permission and the local mutation Origin check for writes. Confirm writes in the UI. Mutation bodies require a trimmed plain-text `reason` of 1–500 Unicode code points and a decimal-string `expectedVersion`. Reject stale versions and invalid transitions with 409, and reject invalid input with 400.
+
+| Route | Permission and response |
+|---|---|
+| POST `/users/{accountId}/suspension`, `/users/{accountId}/restoration` | `participants:manage`. Only active accounts may be suspended, and only suspended accounts may be restored. Return account public ID, status and new version. The Detail response in §14.4 supplies the development version. Suspension revokes existing synthetic sessions in the transaction. Restore leaves their revocation intact. |
+| GET `/businesses`, `/businesses/{businessId}` | `businesses:read`. Return public ID, name, Stage 1 teaser, listing status, flag, version and latest moderation reason. The list accepts `page` and `limit`. |
+| POST `/businesses/{businessId}/moderation-actions` | `businesses:moderate`. In addition to reason and version, require `action` of `flag`, `suspend` or `restore`. Flag does not change listing status. Suspend moves published to suspended, and restore moves suspended to published. Return the updated business projection. |
+| GET `/audit` | `audit:read`. Newest first. Search public actor/target references and event code by `q`, and filter by `event`, `targetType`, `from` or `to`. Return event code, synthetic actor reference, public target reference and type, event time and safe status transition. Reasons and internal payloads are omitted. Overview requests page one with limit five. |
+| GET `/overview/additional` | `overview:read`. Require `from` and `to`; return `totalParticipants`, `accountCounts`, `roles` and `verification` approved/rejected counts. Account counts are current snapshots, and the date range applies to decision timestamps. |
+
+For these routes, dates are UTC calendar dates (`YYYY-MM-DD`) with an inclusive start and exclusive end. Lists return `{ items, page, hasNext }` with positive page numbers and page sizes from 1 to 100, defaulting to 25. Writes and audit records are atomic within synthetic state. Production does not mount these routes.
 
 ## 15. Complete endpoint catalogue
 
@@ -181,11 +308,13 @@ All profiles also return 400, 401, 423, 429 and safe 5xx where applicable. Prote
 | ID | Method and proposed route | Client | Auth actor and scope | Purpose | Profile | Rel/status | Requirements | DB entities |
 |---|---|---|---|---|---|---|---|---|
 | API-E-001 | POST `/auth/register` | Mobile | Public participant only | Register participant and consent | C | R1 S | BE-AUTH-001..004, BE-USR-001 | E001,E007,E008 |
+| Step 01.1 local demo | GET `/auth/signup-resources` | Mobile | Public local demo | Read the allowlisted industry, stage, skill and proficiency catalogs and the approved demo legal documents | L | Local demo | E007,E009 |
 | API-E-002 | POST `/auth/login` | Mobile | Public credentials | Participant login | W | R1 S; session model PENDING | BE-AUTH-005..008 | E001 core; E005 only with MC1/session option |
 | API-E-003 | POST `/auth/logout` | Mobile | Participant session | Revoke current session | W | R1 S; PENDING model | BE-AUTH-009 | E001 core revocation alternative; E005 only with MC1/session option |
-| API-E-004 | POST `/auth/password-reset-requests` | Mobile | Public email | Request neutral reset flow | C | R1 S | BE-AUTH-010/011 | E004 |
+| API-E-004 | POST `/auth/password-reset-requests` | Mobile | Public email | Request a neutral in-app recovery code | C | Step 01.4 implemented; live delivery deferred | BE-AUTH-010/011 | E004 |
 | API-E-005 | POST `/auth/password-resets` | Mobile | Valid one-time token | Complete reset | W | R1 S | BE-AUTH-011 | E001,E004 |
-| API-E-006 | POST `/auth/email-verifications` | Mobile | Valid one-time token | Verify email | W | R1 S | BE-AUTH-003 | E001,E004 |
+| API-E-006 | POST `/auth/email-verifications` | Mobile | Authenticated participant, own email | Confirm six-digit Email OTP | W | Step 01.3 preparation; live delivery deferred | BE-AUTH-003 | E001,E004 |
+| Step 01.3 | POST `/auth/email-verification-requests` | Mobile | Authenticated participant, own email | Request or resend an Email OTP | W | Step 01.3 preparation; live delivery deferred | BE-AUTH-003 | E001,E004 |
 | API-E-007 | POST `/auth/phone-verifications` | Mobile | Participant | Verify phone | W | R1 CND | BE-AUTH-012 | E006 |
 | API-E-008 | GET `/me` | Mobile | Participant | Current account/status/tier | R | R1 S | BE-USR-001..004 | E001,E002 |
 | API-E-009 | GET `/me/roles` | Mobile | Participant | Held global roles | L | R1 S | BE-ROL-001..005 | E002 |
@@ -307,9 +436,10 @@ Reusable bodies: `Credentials={email!:string,password!:string}`; `Cursor={cursor
 | E001 | P none; Q none | email!, password!, roles![], consents![documentCode,version] | Account; 201 | Public participant; I/A; role/consent validation |
 | E002 | none | Credentials | Account plus opaque session result; 200 | Neutral auth errors; session fields PENDING; A |
 | E003 | none | none | no content; 204 | Current participant session; idempotent; A; session model PENDING |
-| E004 | none | email! | accepted:true; 202 | Neutral existence response; I/rate limit |
-| E005 | none | token!, newPassword! | changedAt; 200 | One-time token; I/A; password policy PENDING |
-| E006 | none | token! | verifiedAt; 200 | One-time token; I/A |
+| E004 | none | email! | expiresIn, resendAfter; 202 | `Cache-Control: no-store`; identical response for known/unknown/inactive/cooldown/quota-limited addresses; five delivery requests/account/rolling hour, 60-second cooldown; six-digit, ten-minute code; keyed hash and dedicated recovery storage; SMTP disabled |
+| E005 | none | email!, code!, newPassword! | changedAt; 200 | Six-digit recovery code and existing Participant password strength rules. Neutral code rejection. Atomic password update, code consumption and revocation of all sessions for the participant. |
+| E006 | Participant session | code! (six-digit string) | emailVerified; 200 | Own email; invalid or expired code 400; throttling 429 with Retry-After; disabled delivery 503 |
+| Step 01.3 request/resend | Participant session | Empty JSON object | expiresIn, resendAfter; 202 (or emailVerified; 200 for already verified) | Account email comes from the server; throttling 429 with Retry-After; disabled delivery 503 |
 | E007 | none | phone!, code! | verifiedAt; 200 | Authenticated; CONDITIONAL phone feature |
 | E008 | none | none | Account; 200 | Participant self |
 | E009 | Q Cursor | none | Page<{roleCode,status}> | Participant self |

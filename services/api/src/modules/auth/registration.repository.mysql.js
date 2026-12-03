@@ -5,6 +5,7 @@ const {
   RegistrationPersistenceUnavailableError,
 } = require('./registration.errors');
 const { RegistrationRepository } = require('./registration.repository');
+const { SIGNUP_MIGRATION, writeSignupProfile } = require('./signup');
 
 const REQUIRED_MIGRATIONS = Object.freeze([
   '20261119160000_m01_legal_document_versions',
@@ -18,15 +19,16 @@ class MySqlRegistrationRepository extends RegistrationRepository {
     this.requiredConsents = requiredConsents;
   }
 
-  async assertReady({ consents }) {
+  async assertReady({ consents, details }) {
+    const required = details ? [...REQUIRED_MIGRATIONS, SIGNUP_MIGRATION] : REQUIRED_MIGRATIONS;
     const [migrationRows] = await this.pool.execute(
       `SELECT version
          FROM schema_migrations
-        WHERE version IN (?, ?)`,
-      REQUIRED_MIGRATIONS,
+        WHERE version IN (${required.map(() => '?').join(', ')})`,
+      required,
     );
     const applied = new Set(migrationRows.map(({ version }) => version));
-    if (REQUIRED_MIGRATIONS.some((version) => !applied.has(version))) {
+    if (required.some((version) => !applied.has(version))) {
       throw new RegistrationPersistenceUnavailableError([
         'reviewed and explicitly applied M01/M02 authentication schema migrations',
       ]);
@@ -94,11 +96,17 @@ class MySqlRegistrationRepository extends RegistrationRepository {
       );
 
       for (const role of input.roles) {
-        await connection.execute(
+        const [membership] = await connection.execute(
           `INSERT INTO account_roles (account_id, role_code, enrolled_at)
            VALUES (?, ?, UTC_TIMESTAMP(3))`,
           [accountResult.insertId, role],
         );
+        if (input.details) await writeSignupProfile(connection, role, membership.insertId, input.details);
+      }
+
+      if (input.details) {
+        await connection.execute('UPDATE accounts SET display_name = ?, phone_e164 = ?, location = ? WHERE id = ?',
+          [input.details.name, input.details.phone, input.details.location, accountResult.insertId]);
       }
 
       for (const consent of input.consents) {

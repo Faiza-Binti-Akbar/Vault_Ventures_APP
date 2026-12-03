@@ -60,6 +60,32 @@ test('logout revocation targets only the current session public id', async () =>
     },
   });
   assert.equal(await repository.revokeSession('current-session-id'), true);
-  assert.match(statement, /WHERE public_id = \? AND revoked_at IS NULL/);
+  assert.match(statement, /WHERE public_id = \? AND revoked_at IS NULL AND account_id IS NOT NULL/);
   assert.deepEqual(values, ['logout', 'current-session-id']);
+});
+
+test('participant refresh replay only revokes that participant account and family', async () => {
+  const writes = [];
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() { assert.fail('Unexpected rollback'); },
+    release() {},
+    async execute(sql, parameters) {
+      if (sql.startsWith('SELECT account_id')) return [[{ account_id: 7 }]];
+      if (sql.startsWith('SELECT id FROM accounts')) {
+        assert.match(sql, /FOR UPDATE/);
+        assert.deepEqual(parameters, [7]);
+        return [[{ id: 7 }]];
+      }
+      if (sql.includes('JOIN accounts')) return [[{ consumed_at: true, family_id: 'family', account_id: 7 }]];
+      writes.push({ sql, parameters });
+      return [{ affectedRows: 1 }];
+    },
+  };
+  const repository = new MySqlSessionRepository({ async getConnection() { return connection; } });
+  assert.deepEqual(await repository.rotateSession({ refreshTokenHash: 'test-hash' }), { status: 'replayed' });
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].sql, /WHERE family_id = \? AND account_id = \?/);
+  assert.deepEqual(writes[0].parameters, ['family', 7]);
 });

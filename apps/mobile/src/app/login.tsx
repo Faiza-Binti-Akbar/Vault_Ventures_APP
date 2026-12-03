@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Notice } from '../components/Notice';
-import { colors } from '../theme';
+import { colors, radius } from '../theme';
 import { type FieldErrors, validateLogin } from '../utils/validation';
 import { useAuth } from '../auth/AuthContext';
 import { RegistrationApiError } from '../services/authApi';
@@ -19,14 +19,19 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<Status>('idle');
   const [info, setInfo] = useState<string>();
+  const submitting = useRef(false);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const busy = status === 'loading';
   const { signIn } = useAuth();
 
   async function submit() {
+    if (submitting.current) return;
     const nextErrors = validateLogin(email, password);
     setErrors(nextErrors);
     setInfo(undefined);
     if (Object.keys(nextErrors).length > 0) return;
 
+    submitting.current = true;
     setStatus('loading');
     try {
       await signIn(email, password);
@@ -36,7 +41,13 @@ export default function LoginScreen() {
         ? error
         : new RegistrationApiError('Login could not be completed.');
       setErrors((current) => ({ ...current, ...authError.fieldErrors }));
-      setInfo(authError.message);
+      setInfo(authError.status === 429
+        ? 'Too many attempts. Wait before trying again.'
+        : authError.status && authError.status >= 500
+          ? 'Sign in is temporarily unavailable. Try again shortly.'
+          : authError.message);
+    } finally {
+      submitting.current = false;
       setStatus('idle');
     }
   }
@@ -45,35 +56,35 @@ export default function LoginScreen() {
     <AuthShell
       compact
       eyebrow="Participant access"
-      title="Welcome back."
-      subtitle="Sign in with your participant email and password. No role selection is required at login."
+      title="Welcome back"
+      subtitle="Sign in to your Vault Ventures account."
     >
       <View style={styles.form}>
-        <Notice
-          tone="demo"
-          title="University demo login"
-          message="Credentials are sent only to the configured local API. Session credentials are stored with Expo SecureStore."
-        />
-
         <FormField
+          editable={!busy}
           autoComplete="email"
           error={errors.email}
           keyboardType="email-address"
           label="Email address"
           onChangeText={(value) => {
             setEmail(value);
+            setInfo(undefined);
             if (errors.email) setErrors((current) => ({ ...current, email: '' }));
           }}
           placeholder="you@example.com"
+          onSubmitEditing={() => passwordInput.current?.focus()}
           returnKeyType="next"
           value={email}
         />
         <FormField
+          ref={passwordInput}
+          editable={!busy}
           autoComplete="current-password"
           error={errors.password}
           label="Password"
           onChangeText={(value) => {
             setPassword(value);
+            setInfo(undefined);
             if (errors.password) setErrors((current) => ({ ...current, password: '' }));
           }}
           onSubmitEditing={submit}
@@ -84,33 +95,33 @@ export default function LoginScreen() {
         />
 
         <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={() => setInfo('Password reset delivery is pending DEC-052. No reset request was sent.')}
+          accessibilityRole="link"
+          disabled={busy}
+          onPress={() => router.push('/forgot-password')}
           style={styles.forgot}
         >
           <Text style={styles.link}>Forgot password?</Text>
         </Pressable>
 
-        {info ? <Notice tone="error" title="Login failed" message={info} /> : null}
+        {info ? <Notice tone="error" title="Unable to sign in" message={info} /> : null}
 
-        <Button label="Sign in" loading={status === 'loading'} onPress={submit} />
+        <Button label="Sign in" disabled={busy} loading={busy} onPress={submit} />
       </View>
 
       <View style={styles.switchRow}>
         <Text style={styles.switchText}>New to Vault Ventures?</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.replace('/register')}>
+        <Pressable accessibilityRole="link" disabled={busy} onPress={() => router.replace('/register')}>
           <Text style={styles.link}>Create an account</Text>
         </Pressable>
       </View>
-      <Button label="Back to welcome" onPress={() => router.replace('/')} variant="ghost" />
+      <Button label="Back to welcome" disabled={busy} onPress={() => router.replace('/')} variant="ghost" />
     </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 17 },
-  forgot: { alignSelf: 'flex-end', marginTop: -4 },
+  form: { gap: 16, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: radius.large, backgroundColor: colors.paper },
+  forgot: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
   link: { color: colors.evergreen, fontSize: 14, fontWeight: '800' },
   switchRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 26 },
   switchText: { color: colors.inkMuted, fontSize: 14 },

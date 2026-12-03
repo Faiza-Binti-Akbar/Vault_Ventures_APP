@@ -14,18 +14,19 @@ class RegistrationService {
     this.repository = repository;
   }
 
-  async register({ email, password, roles, consents }) {
+  async register({ email, password, roles, consents, details }) {
     const normalizedEmail = normalizeEmail(email);
 
     try {
       // Readiness includes validation of consent versions against approved active
       // legal documents. It intentionally runs before the CPU-intensive hash.
-      await this.repository.assertReady({ consents });
+      await this.repository.assertReady({ consents, ...(details && { details }) });
 
       const passwordHash = await this.passwordHasher.hash(password);
 
       return await this.repository.createParticipantTransaction({
         email: normalizedEmail,
+        ...(details && { details }),
         passwordHash,
         roles: [...roles],
         consents: consents.map(({ documentCode, version }) => ({

@@ -52,12 +52,15 @@ class SessionService {
     }
     const refreshToken = createRefreshToken();
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
-    const { sessionId } = await this.repository.createSession({
+    const session = await this.repository.createSession({
       accountDbId: account.id,
+      expectedPasswordHash: account.password_hash,
       refreshTokenHash: hashRefreshToken(refreshToken),
       expiresAt,
       deviceLabel,
     });
+    if (!session) throw INVALID_CREDENTIALS;
+    const { sessionId } = session;
     return {
       accessToken: signAccessToken({ accountId: account.public_id, sessionId }),
       refreshToken,
