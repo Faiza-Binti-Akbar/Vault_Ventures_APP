@@ -3,6 +3,20 @@ const { test } = require('node:test');
 const { ProfileService } = require('../src/modules/profiles/profile.service');
 const { MySqlProfileRepository } = require('../src/modules/profiles/profile.repository.mysql');
 const { demoCompletion } = require('../src/modules/profiles/profile.completion');
+const { listCatalog } = require('../src/modules/profiles/profile.catalog');
+
+test('profile reference reads reuse the canonical registry without publishing internal row IDs', async () => {
+  const controller = {
+    async execute(sql, bindings) {
+      assert.match(sql, /FROM reference_list_entries\s+WHERE list_code = \? AND is_active = 1/);
+      assert.match(sql, /ORDER BY sort_order, id/);
+      assert.deepEqual(bindings, ['industry']);
+      return [[{ code: 'fixture', label: 'Fixture', id: 9 }]];
+    },
+  };
+  assert.deepEqual(await listCatalog(controller, 'industry'), [{ code: 'fixture', label: 'Fixture', isActive: true }]);
+  await assert.rejects(listCatalog(controller, 'unapproved_list'), { code: 'NOT_FOUND' });
+});
 
 test('demo checklist routes saved-data gaps without counting portfolio or verification', () => {
   for (const role of ['founder', 'investor', 'professional']) {
@@ -95,7 +109,10 @@ test('experience edits preserve matching rows and scope changed rows to the owni
       release() {},
     };
     const repository = new MySqlProfileRepository({
-      async execute() { return [[{ version: '20261128120100_participant_profile_demo_catalog' }]]; },
+      async execute(sql, versions) {
+        assert.match(sql, /SELECT version FROM schema_migrations/);
+        return [versions.map((version) => ({ version }))];
+      },
       async getConnection() { return connection; },
     });
     await repository.updateProfile({ accountDbId: 10, accountRoleId: 20, role, input: {

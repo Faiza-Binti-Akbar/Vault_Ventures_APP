@@ -13,7 +13,8 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   require('dotenv').config({ quiet: true });
   assert.equal(process.env.DB_HOST, '127.0.0.1');
   assert.equal(process.env.DB_PORT, '3307');
-  assert.equal(process.env.DB_NAME, 'vault_ventures_mobile');
+  const isolated = process.env.RUN_ISOLATED_SIGNUP_INTEGRATION === 'true';
+  assert.equal(process.env.DB_NAME, isolated ? 'vault_ventures_integration_demo' : 'vault_ventures_mobile');
   const mediaDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-profile-media-'));
   process.env.PROFILE_PHOTO_DIRECTORY = mediaDirectory;
   process.env.PROFILE_ROLES_DEMO_ENABLED = 'true';

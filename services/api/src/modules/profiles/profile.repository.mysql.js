@@ -8,6 +8,7 @@ const CATALOG_MIGRATION = '20261128120000_participant_profile_catalog_schema';
 const SIGNUP_PROFILE_MIGRATION = '20261129130000_participant_signup_profile';
 const INVESTOR_HEADLINE_MIGRATION = '20261202120000_investor_profile_headline';
 const PORTFOLIO_MIGRATION = '20261202130000_participant_experience_portfolio';
+const PROFILE_CORRECTION = '20261128120400_participant_profile_m04_corrections';
 
 const PROFILE_TABLE = {
   founder: 'founder_profiles', investor: 'investor_profiles', professional: 'professional_profiles',
@@ -107,22 +108,25 @@ class MySqlProfileRepository {
   }
   async roleReady() {
     if (!this.demoRolesEnabled) return false;
-    const [rows] = await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ?', [ROLE_VERSION]);
-    return rows.length === 1;
+    return this.hasMigrations([REQUIRED_PROFILE_MIGRATION, ROLE_VERSION, PROFILE_CORRECTION]);
   }
   async changeRole(accountId, body, enrollment) {
-    if (!(await this.assertReady()) || !(await this.roleReady())) {
+    if (!(await this.roleReady())) {
       throw new ApiError(503, 'ROLE_MANAGEMENT_UNAVAILABLE', 'Demo role management requires its approved migration and configuration.');
     }
     return mutateRole(this.pool, accountId, body, enrollment);
   }
   async assertReady() {
-    const [rows] = await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ? LIMIT 1', [REQUIRED_PROFILE_MIGRATION]);
-    return rows.length === 1;
+    return this.hasMigrations([REQUIRED_PROFILE_MIGRATION, PROFILE_CORRECTION]);
+  }
+  async hasMigrations(versions) {
+    const query = 'SELECT version FROM schema_migrations WHERE version IN (' + versions.map(() => '?').join(', ') + ')';
+    const [rows] = await this.pool.execute(query, versions);
+    const applied = new Set(rows.map(({ version }) => version));
+    return versions.every((version) => applied.has(version));
   }
   async catalogReady() {
-    const [rows] = await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ?', [CATALOG_MIGRATION]);
-    return rows.length === 1;
+    return this.hasMigrations([REQUIRED_PROFILE_MIGRATION, CATALOG_MIGRATION, PROFILE_CORRECTION]);
   }
   async getCatalog(list) {
     if (!(await this.catalogReady())) throw new ApiError(503, 'PROFILE_CATALOG_REQUIRED', 'Profile catalog is not installed');

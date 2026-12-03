@@ -1,4 +1,7 @@
 const { ApiError } = require('../../middleware/api-error');
+const {
+  listActiveReferenceEntries, findActiveReferenceEntryId,
+} = require('../reference-data/reference-list.repository.mysql');
 
 const lists = new Set(['industry', 'business_stage', 'risk_level', 'skill', 'skill_proficiency']);
 const fields = ['industries', 'stagePreference', 'riskPreference', 'skills', 'primarySkillCodes', 'experienceLevel'];
@@ -34,18 +37,13 @@ function normalizeSelections(input) {
 
 async function listCatalog(connection, list) {
   if (!lists.has(list)) throw new ApiError(404, 'NOT_FOUND', 'Reference list not found');
-  const [rows] = await connection.execute(
-    'SELECT value_code AS code, label FROM reference_list_entries WHERE list_code = ? AND is_active = 1 ORDER BY sort_order, id', [list],
-  );
-  return rows.map((row) => ({ ...row, isActive: true }));
+  return listActiveReferenceEntries(connection, list);
 }
 
 async function entryId(connection, list, code, field) {
-  const [[row]] = await connection.execute(
-    'SELECT id FROM reference_list_entries WHERE list_code = ? AND value_code = ? AND is_active = 1', [list, code],
-  );
-  if (!row) throw catalogError(field);
-  return row.id;
+  const id = await findActiveReferenceEntryId(connection, list, code);
+  if (id === null) throw catalogError(field);
+  return id;
 }
 
 async function writeSelections(connection, role, profileId, input) {
