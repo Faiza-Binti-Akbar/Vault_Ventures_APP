@@ -6,6 +6,8 @@ import { colors } from '../theme';
 import { AuthProvider, useAuth } from '../auth/AuthContext';
 import { AuthShell } from '../components/AuthShell';
 import { Button } from '../components/Button';
+import { WorkspaceProvider } from '../workspace/WorkspaceContext';
+import { PrimaryNavigation } from '../workspace/PrimaryNavigation';
 
 function SessionStack() {
   const { account, restoring, recoveryRequired, retrySession, logoutStorageError, signOut } = useAuth();
@@ -29,7 +31,7 @@ function SessionStack() {
     );
   }
 
-  return (
+  return (<>
     <Stack
       screenOptions={{
         headerShown: false,
@@ -44,6 +46,7 @@ function SessionStack() {
       </Stack.Protected>
       <Stack.Protected guard={Boolean(account)}>
         <Stack.Screen name="home" />
+        <Stack.Screen name="businesses" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="settings" />
@@ -52,14 +55,18 @@ function SessionStack() {
         <Stack.Screen name="identity-verification" />
       </Stack.Protected>
     </Stack>
+    {account ? <PrimaryNavigation /> : null}
+    </>
   );
 }
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <SessionStack />
+      <WorkspaceProvider>
+        <StatusBar style="dark" />
+        <SessionStack />
+      </WorkspaceProvider>
     </AuthProvider>
   );
 }

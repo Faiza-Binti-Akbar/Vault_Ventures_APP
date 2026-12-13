@@ -72,7 +72,17 @@ Rules:
 
 ---
 
+## Phase 04.1 scoped approval
+
+Owner approved on 2026-12-09 (Asia/Dhaka), Phase 04.1 only. Private draft ownership is assigned to the active Founder account role, with multiple businesses per role. Optional fields: businessName (160), description (5000), industry (existing industry code), businessStage (existing business_stage code), location (160). Blank text clears the field. Untitled Business is a display fallback. The only state is draft. Public IDs are UUIDs. POST and GET /api/v1/me/businesses, GET and PATCH /api/v1/me/businesses/:businessId, and GET /api/v1/me/businesses/summary are approved. POST requires Idempotency-Key and PATCH requires If-Match (409 STALE_VERSION on conflict). Summary fields are totalBusinesses and draftBusinesses across the full owner scope. All other pending decisions retain their status.
+
 ## 1. Purpose, scope and exclusions
+
+The [approved Phase 04.4 local contract](phases/PHASE_04_4_CONTRACT_PROPOSAL.md) applies BE-DOC safeguards to draft-owner media and optional synthetic QA PDFs. Production storage, malicious-content scanning, external visibility and retention decisions remain open.
+
+The [Phase 04.3 approval](phases/PHASE_04_3_CONTRACT_PROPOSAL.md) scopes private declared funding target and purpose, aggregate required skills and a Business-specific capability note to the owner's draft. The local skill catalogue is reused for this scope. Investment types and multi-investor rules retain pending status.
+
+The [Phase 04.2 approval](phases/PHASE_04_2_CONTRACT_PROPOSAL.md) scopes four private Business summary fields and a resume checkpoint. The owner-approved sequence puts Funding & Requirements at step 5 and Traction & Customer Validation at step 6. Continue and Save and Exit persist the current draft transactionally. The existing Founder, ownership, idempotency and revision boundaries also govern wizard writes.
 
 ### 1.1 Purpose
 Define the complete functional behaviour of the Vault Ventures backend that serves (a) the React Native + Expo + TypeScript mobile app (Founder, Investor and Skilled Professional users) and (b) a separate Web Admin Dashboard, preserving the business rules, workflows, permissions and security constraints described in the sources.

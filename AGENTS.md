@@ -11,6 +11,8 @@ These instructions apply to the entire repository. More specific `AGENTS.md` fil
 
 ## Source of truth
 
+- Follow Mobile-first delivery. Alvi may execute compatible forward-only Participant migrations on his local development database under standing authorization. Faiza syncs published changes against the unified schema. Breaking shared changes require joint review. See the G-10 / DEC-055 scoped note for the approved Profile batch.
+
 - Read the relevant specifications in `docs/` before any implementation.
 - The Decision Register, currently `docs/DECISIONS 2_REV6.md`, has priority if specifications conflict.
 - Respect every decision status. Never silently treat a `PENDING` or `NEEDS VERIFICATION` item as approved, resolved, or authorised; stop and request an explicit owner decision when an assigned step depends on one.

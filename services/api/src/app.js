@@ -16,12 +16,17 @@ const {
 const app = express();
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
 app.use(cors());
 app.use((req, res, next) => {
   req.requestId = `req_${crypto.randomUUID()}`;
   res.setHeader('X-Request-ID', req.requestId);
   next();
+});
+const defaultJson = express.json({ limit: '32kb' });
+const businessJson = express.json({ limit: '128kb' });
+app.use((req, res, next) => {
+  const parse = /^\/api\/v1\/me\/businesses(?:\/|$)/i.test(req.path) ? businessJson : defaultJson;
+  parse(req, res, next);
 });
 
 app.get('/api/health', (req, res) => {
@@ -37,6 +42,7 @@ app.get('/api/v1/me/roles', participantAuth, getHeldRoles);
 app.post('/api/v1/me/roles', participantAuth, changeRole(true));
 app.put('/api/v1/me/active-role', participantAuth, changeRole(false));
 app.use('/api/v1/me/profile', profileRouter);
+app.use('/api/v1/me/businesses', require('./modules/businesses/business.routes'));
 app.get('/api/v1/reference-data/:listCode', participantAuth, getProfileCatalog);
 
 app.use((req, res, next) => {

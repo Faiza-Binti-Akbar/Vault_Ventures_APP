@@ -10,9 +10,9 @@ import { colors } from '../theme';
 
 const maxBytes = 5 * 1024 * 1024;
 
-export function ProfilePhoto({ editable = false, compact = false, kind = 'photo', profileHeader = false, displayName }: {
+export function ProfilePhoto({ editable = false, compact = false, kind = 'photo', profileHeader = false, displayName, fallbackOnly = false }: {
   editable?: boolean; compact?: boolean; kind?: 'photo' | 'cover';
-  profileHeader?: boolean; displayName?: string | null;
+  profileHeader?: boolean; displayName?: string | null; fallbackOnly?: boolean;
 }) {
   const { account, authenticatedFetch } = useAuth();
   const [saved, setSaved] = useState<string>();
@@ -22,7 +22,8 @@ export function ProfilePhoto({ editable = false, compact = false, kind = 'photo'
   const [error, setError] = useState('');
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const label = kind === 'cover' ? 'cover photo' : 'profile photo';
-  const frame = kind === 'cover' ? [styles.cover, profileHeader && styles.headerCover] : [styles.avatar, compact && styles.compactAvatar];
+  const frame = kind === 'cover' ? [styles.cover, profileHeader && styles.headerCover]
+    : [styles.avatar, compact && styles.compactAvatar, fallbackOnly && styles.dashboardAvatar];
   const initials = displayName?.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toUpperCase();
 
   useEffect(() => {
@@ -52,8 +53,8 @@ export function ProfilePhoto({ editable = false, compact = false, kind = 'photo'
           kind === 'photo' ? <Text style={initials ? styles.initials : styles.placeholderText}>{initials || 'Your photo'}</Text> :
             profileHeader ? <><View style={styles.coverArc} /><View style={[styles.coverArc, styles.innerArc]} /></> : null}
       </View>}
-    {error ? <Notice tone="error" title={kind === 'cover' ? 'Cover photo' : 'Profile photo'} message={error} /> : null}
-    {error && !draft ? <Button label={`Retry ${label}`} disabled={loading || busy} onPress={() => void run(async () => {
+    {error && !fallbackOnly ? <Notice tone="error" title={kind === 'cover' ? 'Cover photo' : 'Profile photo'} message={error} /> : null}
+    {error && !draft && !fallbackOnly ? <Button label={`Retry ${label}`} disabled={loading || busy} onPress={() => void run(async () => {
       const photo = await requestProfilePhoto(authenticatedFetch, 'GET', undefined, kind);
       setSaved(photo);
       setDraft(undefined);
@@ -106,12 +107,13 @@ const styles = StyleSheet.create({
   container: { alignItems: 'stretch', gap: 10 },
   avatar: { width: 112, height: 112, borderRadius: 56, alignSelf: 'center' },
   compactAvatar: { width: 88, height: 88, borderRadius: 44, alignSelf: 'auto' },
+  dashboardAvatar: { width: 52, height: 52, borderRadius: 26, alignSelf: 'auto' },
   cover: { width: '100%', aspectRatio: 3, maxHeight: 220, minHeight: 112, borderRadius: 12 },
   headerCover: { borderRadius: 0, minHeight: 136, overflow: 'hidden' },
   coverArc: { position: 'absolute', width: 300, height: 300, borderRadius: 150, borderColor: colors.gold, borderWidth: 1, opacity: 0.45, right: -28, top: 44 },
   innerArc: { right: 0, top: 62 },
   initials: { color: colors.evergreenDark, fontSize: 25, fontWeight: '700' },
   coverFallback: { backgroundColor: colors.evergreen, alignItems: 'center', justifyContent: 'center' },
-  placeholder: { backgroundColor: '#E5E9E4', alignItems: 'center', justifyContent: 'center' },
-  placeholderText: { color: '#33443D', fontSize: 12, fontWeight: '700' },
+  placeholder: { backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  placeholderText: { color: colors.inkMuted, fontSize: 12, fontWeight: '700' },
 });

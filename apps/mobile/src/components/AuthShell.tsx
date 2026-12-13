@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '../theme';
+import { colors, spacing, typography } from '../theme';
 
 type AuthShellProps = PropsWithChildren<{
   eyebrow?: string;
@@ -66,9 +66,12 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.cream },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 28,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.xlarge,
+    paddingTop: spacing.xlarge,
+    paddingBottom: spacing.xxlarge,
   },
   compactContent: { paddingTop: 16 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -87,7 +90,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1.6,
   },
-  heading: { marginTop: 30, marginBottom: 24 },
+  heading: { marginTop: spacing.xxlarge, marginBottom: spacing.xlarge },
   eyebrow: {
     color: colors.gold,
     fontSize: 12,
@@ -98,7 +101,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.ink,
-    fontSize: 34,
+    fontSize: typography.display,
     fontWeight: '800',
     letterSpacing: -1.1,
     lineHeight: 40,
@@ -110,5 +113,5 @@ const styles = StyleSheet.create({
     marginTop: 10,
     maxWidth: 520,
   },
-  footer: { marginTop: 'auto', paddingTop: 26 },
+  footer: { marginTop: 'auto', paddingTop: spacing.xlarge },
 });

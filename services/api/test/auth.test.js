@@ -66,6 +66,16 @@ test('existing health endpoint remains functional', async () => {
   });
 });
 
+test('oversized JSON returns a safe 413 for default and Business parsers', async () => {
+  for (const [route, size] of [['/api/v1/auth/login', 33], ['/api/v1/me/businesses', 129]]) {
+    const { response, payload } = await post(route, { content: 'synthetic'.padEnd(size * 1024, 'x') });
+    assert.equal(response.status, 413);
+    assert.deepEqual(payload.error, { code: 'PAYLOAD_TOO_LARGE', message: 'The request body exceeds the allowed size', fields: [] });
+    assert.match(payload.meta.requestId, /^req_/);
+    assert.doesNotMatch(JSON.stringify(payload), /synthetic/);
+  }
+});
+
 test('email OTP request and confirmation both require a participant session', async () => {
   assert.equal((await post('/api/v1/auth/email-verification-requests', {})).response.status, 401);
   assert.equal((await post('/api/v1/auth/email-verifications', { code: '000000' })).response.status, 401);

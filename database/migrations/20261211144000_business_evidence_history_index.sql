@@ -1,0 +1,1 @@
+CREATE INDEX ix_business_file_operation_revision ON business_file_operations(business_id,resulting_revision);

@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +6,8 @@ import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
 import { ProfilePhoto } from '../components/ProfilePhoto';
-import { changeProfileRole, getHeldRoles, getMyProfile, type ParticipantProfile } from '../services/profileApi';
+import { getHeldRoles, getMyProfile, type ParticipantProfile } from '../services/profileApi';
+import { useWorkspace } from '../workspace/WorkspaceContext';
 import { colors, radius } from '../theme';
 
 const participantRoles = ['founder', 'investor', 'professional'] as const;
@@ -33,6 +34,8 @@ function Detail({ label, value }: { label: string; value?: string | number | nul
 }
 
 export default function ProfileScreen() {
+  const { manage } = useLocalSearchParams<{ manage?: string }>();
+  const { change } = useWorkspace();
   const { account, authenticatedFetch, syncParticipantRoles } = useAuth();
   const [profile, setProfile] = useState<ParticipantProfile>();
   const [error, setError] = useState('');
@@ -48,7 +51,7 @@ export default function ProfileScreen() {
   const [roleError, setRoleError] = useState('');
   const [reload, setReload] = useState(0);
   const [focused, setFocused] = useState(false);
-  const [showRoles, setShowRoles] = useState(false);
+  const [showRoles, setShowRoles] = useState(manage === 'roles');
   const [projectLinkError, setProjectLinkError] = useState(false);
   const accountId = account?.accountId;
 
@@ -98,7 +101,7 @@ export default function ProfileScreen() {
   async function manageRole(role: ParticipantProfile['roleCode'], enroll: boolean) {
     if (roleRequest.current || !canManage || loading) return;
     const scope = focusScope.current;
-    const request = changeProfileRole(authenticatedFetch, role, enroll);
+    const request = change(authenticatedFetch, role, enroll);
     roleRequest.current = request;
     setChangingRole(true); setRoleError(''); setRoleFeedback('');
     try {
@@ -134,6 +137,10 @@ export default function ProfileScreen() {
         <Text style={styles.backText}>‹  Home</Text>
       </Pressable>
       <Text accessibilityRole="header" style={styles.navTitle}>Profile</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Account settings"
+        onPress={() => router.push('/settings')} style={styles.navBack}>
+        <Text style={styles.backText}>Settings</Text>
+      </Pressable>
     </View>
     <ScrollView contentContainerStyle={styles.content}>
     {loading ? <View style={styles.loading}><ActivityIndicator accessibilityLabel="Loading profile" color={colors.evergreen} /></View> : null}

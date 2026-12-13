@@ -55,6 +55,21 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261201120000_participant_profile_covers',
       '20261202120000_investor_profile_headline',
       '20261202130000_participant_experience_portfolio',
+      '20261209120000_participant_business_drafts',
+      '20261209130000_participant_business_wizard',
+      '20261209140000_participant_business_requirements',
+      '20261209150000_participant_business_files',
+      '20261210120000_participant_readiness',
+      '20261210130000_participant_business_lifecycle',
+      '20261210140000_business_owner_updated_index',
+      '20261211120000_business_demand_details',
+      '20261211121000_business_narrative_details',
+      '20261211130000_business_file_access_events',
+      '20261211140000_business_catalogue_flexibility',
+      '20261211141000_business_declared_team_size',
+      '20261211142000_business_investment_intent',
+      '20261211143000_business_evidence_collection',
+      '20261211144000_business_evidence_history_index',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -77,6 +92,19 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
   assert.match(passwordRecovery, /code_mac BINARY\(32\) NOT NULL/);
   assert.match(passwordRecovery, /expires_ms BIGINT UNSIGNED NOT NULL/);
   assert.match(passwordRecovery, /event_kind ENUM\('delivery', 'confirmation'\)/);
+  const business = migrations.find(({ version }) => version === '20261209120000_participant_business_drafts').sql;
+  assert.match(business, /UNIQUE KEY uq_business_operation \(owner_account_role_id, operation_key\)/);
+  assert.match(business, /REFERENCES account_roles\(id\)/);
+  const requirements = migrations.find(({ version }) => version === '20261209140000_participant_business_requirements').sql;
+  const files = migrations.find(({ version }) => version === '20261209150000_participant_business_files').sql;
+  const readiness = migrations.find(({ version }) => version === '20261210120000_participant_readiness').sql;
+  assert.match(requirements, /ADD CONSTRAINT ck_business_wizard_resume/);
+  assert.match(requirements, /DECIMAL\(18,2\)/);
+  assert.match(requirements, /PRIMARY KEY \(business_id, skill_entry_id\)/);
+  assert.match(files, /PRIMARY KEY \(business_id, operation_key\)/);
+  assert.match(readiness, /UNIQUE KEY uq_scoring_domain_version \(domain, version\)/);
+  assert.match(readiness, /FOREIGN KEY \(business_id, input_version_id\)/);
+  assert.match(readiness, /'readiness-r1'/);
 });
 
 test('migration history prevents silent reruns', async () => {

@@ -1,0 +1,23 @@
+CREATE TABLE businesses (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  public_id CHAR(36) NOT NULL,
+  owner_account_role_id BIGINT UNSIGNED NOT NULL,
+  operation_key VARBINARY(128) NOT NULL,
+  operation_hash CHAR(64) NOT NULL,
+  business_name VARCHAR(160) NULL,
+  description TEXT NULL,
+  industry_entry_id BIGINT UNSIGNED NULL,
+  stage_entry_id BIGINT UNSIGNED NULL,
+  location VARCHAR(160) NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_business_public_id (public_id),
+  UNIQUE KEY uq_business_operation (owner_account_role_id, operation_key),
+  KEY ix_business_owner_list (owner_account_role_id, created_at, public_id),
+  CONSTRAINT fk_business_owner FOREIGN KEY (owner_account_role_id) REFERENCES account_roles(id),
+  CONSTRAINT fk_business_industry FOREIGN KEY (industry_entry_id) REFERENCES reference_list_entries(id),
+  CONSTRAINT fk_business_stage FOREIGN KEY (stage_entry_id) REFERENCES reference_list_entries(id),
+  CONSTRAINT ck_business_draft CHECK (status = 'draft')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

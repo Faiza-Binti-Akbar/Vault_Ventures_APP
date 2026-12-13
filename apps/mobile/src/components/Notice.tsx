@@ -22,10 +22,11 @@ export function Notice({ tone, title, message }: NoticeProps) {
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: colors.mint,
+    backgroundColor: colors.paper,
     borderRadius: radius.medium,
     borderLeftColor: colors.gold,
-    borderLeftWidth: 4,
+    borderColor: colors.border,
+    borderLeftWidth: 3,
     padding: 14,
     gap: 3,
   },

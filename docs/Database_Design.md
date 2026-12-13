@@ -1,5 +1,17 @@
 # Vault Ventures Mobile App - Database Design
 
+## Phase 04.10A Participant additions
+
+Scoped C1 migration `20261211142000_business_investment_intent.sql` adds independent nullable proposal columns and normalized accepted-mode rows. C2 `20261211143000_business_evidence_collection.sql` adds Business-owned document identities, current association/version, immutable version rows with protected-file FK/tag/resource revision and a nullable collection link on existing file operations. No old slot is removed or rewritten. `20261211144000_business_evidence_history_index.sql` indexes Business/resource revision for bounded file-history pagination. All are forward-only Participant additions; existing migrations are immutable. AI source preview stores no external-provider consent or generated result.
+
+Forward-only `20261211140000_business_catalogue_flexibility.sql` adds private industry/stage context, Business-owned unlisted skill labels keyed by SHA-256 of normalized lowercase label, and nullable file-operation slot provenance. `20261211141000_business_declared_team_size.sql` adds nullable unsigned declared headcount. Existing rows retain unknown/null values; no invented backfill, global catalogue mutation, deletion policy, disclosure permission or Team membership. Combined skill bounds and canonical names/counts are validated transactionally by Participant services. Applied earlier migrations remain unchanged.
+
+
+## Phase 04.10 implemented Participant addition
+
+Owner-authorized forward-only migration `20261211130000_business_file_access_events.sql` adds `business_file_access_events`: internal sequence, UUID, same-Business file reference, actor account reference, slot and millisecond timestamp, with `(business_id,id)` history index. It is append-only through Participant services (no update/delete API); no cascade deletion or automatic retention purge. Existing immutable file metadata/hash remains referenced after association replacement/detachment. Events record authorized release intent and commit before response bytes; they do not prove client receipt. Current nonproduction local-file gates remain unchanged. OD-05 production access/retention/storage and any broader sharing remain unresolved. No prior applied migration is edited and no database reset is required.
+
+
 **Document:** 4 of 6 (Database Design)
 **Edition:** 0.3-DRAFT (targeted consistency correction; preserves Editions 0.1 and 0.2 history)
 **Status:** DRAFT. Not approved. Not development-ready. **It does not authorise development, and it does not authorise creating a database or running any migration.**
@@ -1164,6 +1176,16 @@ No database, test or tool exists today; no criterion has been met. Tests run aga
 ## 25. Final document status
 
 This document is a DRAFT (Edition 0.3). It has not been approved. It contains proposed schema designs, not approved implementations, and does not authorise development, database creation or migration execution. Exactly five decisions are APPROVED in Decision Register Revision 6: G-00, G-01 / DEC-046, OD-03, OD-07 and OD-01 (approach only). OD-03 preserves minimum Web Admin functionality in Release 1 including Tier 1 verification review; the exact inventory remains PENDING under OD-10. G-07, G-10, DEC-010, DEC-042, BR-DEC-001..012, MSG-DEC-001..013, Business-role/messaging migration allocation, delegated report submission, milestone delegation, retention and every other unresolved item remain PENDING, NEEDS VERIFICATION or UNKNOWN. No database, table, test or migration exists and none is claimed. This edition was reconciled with Backend Specification 0.4-DRAFT, Mobile Specification internal Edition 2.2-DRAFT and Admin Dashboard Specification 0.3-DRAFT; any roadmap remains historical/provisional. No independent review has been performed.
+
+## Phase 04.1 scoped approval
+
+Phase 04.4 adds the approved local subset of DB-E017/024 (`protected_files`, `business_documents`) and `business_file_operations`. Detached associations retain private stored bytes. See the [scoped contract](phases/PHASE_04_4_CONTRACT_PROPOSAL.md) for cleanup and quota rules.
+
+The [Phase 04.3 approval](phases/PHASE_04_3_CONTRACT_PROPOSAL.md) adds nullable funding and capability columns to `businesses`, extends the checkpoint check and applies DB-E023 as a normalized relation to shared Skill entries. Funding is DECIMAL(18,2). Link changes participate in the same transaction and Business revision.
+
+The subsequent [Phase 04.2 scoped approval](phases/PHASE_04_2_CONTRACT_PROPOSAL.md) adds four nullable typed summary columns and one nullable checked checkpoint to `businesses`. Existing draft rows retain null checkpoints and reopen at Basics.
+
+Owner approved on 2026-12-09 (Asia/Dhaka), Phase 04.1 only. Private draft ownership is assigned to the active Founder account role, with multiple businesses per role. Optional fields: businessName (160), description (5000), industry (existing industry code), businessStage (existing business_stage code), location (160). Blank text clears the field. Untitled Business is a display fallback. The only state is draft. Public IDs are UUIDs. POST and GET /api/v1/me/businesses, GET and PATCH /api/v1/me/businesses/:businessId, and GET /api/v1/me/businesses/summary are approved. POST requires Idempotency-Key and PATCH requires If-Match (409 STALE_VERSION on conflict). Summary fields are totalBusinesses and draftBusinesses across the full owner scope. All other pending decisions retain their status.
 
 DATABASE-DESIGN-DOC4-0.3-DRAFT-END-MARKER
 

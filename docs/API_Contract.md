@@ -1,5 +1,28 @@
 # Vault Ventures Mobile App - API Contract Specification
 
+## Phase 04.10A implemented Participant extension
+
+Scoped owner-approved C1 adds optional `acceptedInvestmentTypes` (`micro`, `large_standard`, distinct array; [] undeclared), `microProposedTerms` and `largeStandardProposedTerms` (nullable 5,000-character nonbinding private text). Removing a mode requires clearing its text atomically. Existing content/resource revision and state locks apply. No contractual/public/AI-source permission follows from collecting it.
+
+Scoped C2 adds local synthetic-PDF-only `/api/v1/me/businesses/:businessId/documents`: GET active owner pages (20, UUID cursor); POST `/:kind` creates Pitch Deck/Business Plan; PUT `/:documentId` appends an immutable version; DELETE `/:documentId` detaches; GET `/:documentId/versions` reads bounded metadata history (version cursor); GET `/:documentId/:fileId/content` requires the active exact current file. Multipart has one file and stage; mutation headers If-Match/Idempotency-Key, global per-account intake/rate and retained-byte quotas remain mandatory. Maximum 50 active PDFs combines original slots and collection, 10 MiB/file. Response data includes revision/canEdit/activeCount/documents/nextCursor. Prior versions remain metadata-only; detached content is inaccessible. No automatic purge/public route/production scanner bypass.
+
+Scoped C3 adds owner POST `/:businessId/analysis/source-preview` with exact `selectedFields` allowlist plus optional boolean `includeReadiness`. It returns selected saved text, optionally current aggregate Readiness context, source version/hash and content revision; no raw answers, exact funding, financial proposals, documents, identity/contact, NDA or Deal data. ProviderAvailable and consentRecorded are false. No provider call, consent receipt, generation, ranking or scoring change is implemented without actual provider/data-use approval. Source hash excludes unrelated content revisions while revision is retained separately as provenance.
+
+Owner Business POST/PATCH/detail includes optional private `industryDetail` (160), `stageDetail` (500), `declaredTeamSize` (canonical unsigned whole-number string/null), and `unlistedRequiredSkills` (normalized distinct names, <=120 Unicode characters, array replacement/[] clearing). Shared and unlisted required skills are limited to 50 in total, retaining the legacy capacity. Omitted fields preserve; semantic changes follow existing content/revision/lifecycle locks. New fields do not enter teaser/submission/public list projections, matching defaults, Readiness scoring, or global reference lists. Create idempotency normalizes labels/order without changing omitted/default payload identity. Owner `demandContext.unlistedSkills` explicitly separates names from shared skill codes.
+
+Existing local file gate also protects `GET /api/v1/me/businesses/:businessId/files/versions?cursor=<resource-revision>`: `data {items,nextCursor}`, at most 20 newest changes. Items: revision/id, action, nullable original slot, date, nullable original file identity/filename/MIME/size/hash and active-association flag. Unknown old slots stay null. No internal path, operation key or restoration/content permission is exposed. Malformed/unknown cursor 400; wrong owner 404. Active content checks remain unchanged. C1–C3 consequential packages in the Phase 04.10A report are recommendations, not approval.
+
+
+## Phase 04.10 implementation addendum (scoped Participant continuation)
+
+Implemented under the owner's Phase 04.10 instruction; this addendum does not approve unrelated draft policies. All endpoints below retain active Founder workspace/session and same-owner Business authorization, private/no-store responses, and existing revision protections.
+
+- Business detail/create/update responses add private `demandContext.version = business-demand-v1`: shared skill codes and active state, exact nullable BDT target, risk vocabulary `risk_level`, explicit compensation accepted codes, and unresolved experience/involvement/hour-comparison semantics. No match score, candidate data or neutral defaults. List/public submission projections exclude this context.
+- Assessment detail/current returns `source` (original rubric/answers SHA-256, input schema/time, exact nullable funding snapshot); each factor returns original-rubric `evidence` with question ID/prompt, answer code/label, points, persisted weight and nullable rational `contribution {numerator,denominator:20000}`. Existing score/rounding unchanged. Historical labels never use current rubric by inference. Rubric hash corruption fails closed.
+- Existing private file metadata includes SHA-256 and `canEdit`; current state is still checked authoritatively by the server. Slow upload intake/decoding occurs between two authorized transactions; final authorization, lifecycle, revision, quota, idempotency, associations and rollback remain mandatory.
+- `GET /api/v1/me/businesses/:businessId/files/access-history?cursor=<event-uuid>`: local-only existing file-service gate; 20 items ordered newest first, `data {items,nextCursor}`. Each item has id/slot/createdAt/fileId/filename/sha256. Cursor is scoped to the Business; malformed/unknown cursor 400, foreign Business 404. No actor email, session token, storage path, IP or user-agent is exposed. An event means authorized release intent, not receipt. Bytes are withheld if event persistence/commit fails. Production retention and shared/public file permissions remain pending OD-05.
+
+
 **Document:** 5 of 6 (REST API Contract)
 **Edition:** 0.3-DRAFT
 **Status:** DRAFT. Not approved. Not development-ready. This document authorises no implementation, migration, SQL, deployment or testing.
@@ -43,7 +66,19 @@ No prior API Contract, OpenAPI/Swagger document, endpoint catalogue or generator
 
 ---
 
+## Phase 04.1 scoped approval
+
+Owner approved on 2026-12-09 (Asia/Dhaka), Phase 04.1 only. Private draft ownership is assigned to the active Founder account role, with multiple businesses per role. Optional fields: businessName (160), description (5000), industry (existing industry code), businessStage (existing business_stage code), location (160). Blank text clears the field. Untitled Business is a display fallback. The only state is draft. Public IDs are UUIDs. POST and GET /api/v1/me/businesses, GET and PATCH /api/v1/me/businesses/:businessId, and GET /api/v1/me/businesses/summary are approved. POST requires Idempotency-Key and PATCH requires If-Match (409 STALE_VERSION on conflict). Summary fields are totalBusinesses and draftBusinesses across the full owner scope. All other pending decisions retain their status.
+
 ## 1. API architecture
+
+Phase 04.4 adds the [approved development-only Business files API](phases/PHASE_04_4_CONTRACT_PROPOSAL.md) under `/api/v1/me/businesses/:businessId/files`. Upload uses bounded multipart and mutations use the same Business revision and an operation key. A replay returns the current associations and revision. PDF upload and retrieval require the separate synthetic QA server flag.
+
+Phase 04.3 extends the private Business routes with `fundingTargetBdt`, `fundingPurpose`, `professionalRequirementsNote`, `requiredSkillCodes` (write), `requiredSkills` (detail read), and `requiredSkillCount`. Target is a decimal string, with null for unspecified. The array replaces the selected set and uses an empty array to clear it. Writes and the Funding checkpoint share the existing revision. See the [approved contract](phases/PHASE_04_3_CONTRACT_PROPOSAL.md).
+
+Phase 04.2 extends the existing owner-only Business routes with nullable `businessModelSummary`, `marketCompetitionSummary`, `teamCapabilitySummary`, `tractionValidationSummary` and `wizardResumeStep`. Response projections also expose derived `populatedGroups`. Content and checkpoint share the draft revision. The current owner-approved wizard order places Funding & Requirements at step 5 and Traction & Customer Validation at step 6; this is a presentation/checkpoint order and does not change API field or authorization boundaries. The exact allowlist and checkpoint values are in the [approved contract](phases/PHASE_04_2_CONTRACT_PROPOSAL.md).
+
+Phase 04.1 implementation details: list defaults to 20 and accepts a limit of 1–50 and the previous page's opaque cursor. Ordering is newest creation first, then public UUID. Summary includes a bounded preview of three most recently updated drafts, independent of list pagination. Draft revision is an integer in the response and a quoted integer in If-Match. A retry with the same operation key and normalized create payload returns 200 and the same Business ID with its current projection. A changed payload returns 409 IDEMPOTENCY_CONFLICT.
 
 Clients call only the Node.js + Express.js backend. Neither client connects to MySQL or object storage directly. Mobile participant and Web Admin authentication domains are separate. All authorization, effective permissions, disclosure/NDA/tier gates, state transitions, calculations and data minimisation occur server-side.
 

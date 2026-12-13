@@ -1,5 +1,24 @@
 # Vault Ventures Mobile App - Decisions Register
 
+## Phase 04.10A scoped owner approval — 2026-12-11
+
+The owner selected **“Approve C1, C2 and C3 design boundaries”** against the concrete C1–C3 packages in `docs/phases/PHASE_04_10A_IMPLEMENTATION_REPORT.md`. This authorizes Participant implementation inside those packages: private nonbinding legacy investment-mode preferences/proposals; a bounded multi-PDF collection under the existing synthetic local-only gates; and the exact AI source/consent design boundary. No binding financial terms, automatic Deal agreement, public/counterparty disclosure, genuine Admin approval, production storage/scanning/retention or external AI provider/data-use policy is approved. No provider call/generated result may be enabled until the actual provider/model/data-use/region/retention and credentials are approved. Existing wider G-09/DEC-006, OD-05/OD-10 and DEC-042 remain pending outside these narrow packages. No later phase or Git history mutation is authorized.
+
+
+## Phase 04.6 scoped owner approval — 2026-12-10
+
+The owner approved `docs/phases/PHASE_04_6_CONTRACT_PROPOSAL.md` with mandatory amendments. This scoped entry supersedes conflicting proposal text and historical pending statements only for Phase 04.6 Participant implementation:
+
+- Verified email and the five proposed Business identity/context fields are required for submission/publication; no Tier 1 or Readiness threshold.
+- Mandatory genuine Admin review followed by explicit Founder publication; approved withdrawal, rejection, correction, resubmission and unpublish rules apply.
+- Allow real owner-scoped pending submissions without Admin integration. Clearly disclose unavailable review. Approval/publication remain disabled until Faiza's genuine authorized integration exists.
+- Separate semantic content and lifecycle revisions while retaining existing resource concurrency protection. Navigation-only changes and lifecycle transitions cannot invalidate unchanged approved content; semantic changes including media associations obey state restrictions and approval invalidation.
+- Immutable submitted snapshot contents; explicitly authorized submission status transitions and append-only decision/event history.
+- Exact public text preview before submission; no private funding, skills, Readiness answers, Logo, Cover or protected documents. Wider OD-05, OD-10 and G-09/DEC-006 remain pending.
+- Modular Participant lifecycle implementation and completion of Readiness browser verification are authorized. Faiza-owned Admin/Deal Manager and legacy modules are excluded; no fabricated Admin decision.
+
+This approval is not production/physical-device acceptance and does not authorize Phase 04.7 or Git staging/commit/push/merge.
+
 **Revision 6. Generated 2026-11-18. DRAFT.** Five items are **APPROVED**: **G-00**, **G-01**, **OD-01**, **OD-03** and **OD-07**. G-00 was approved on 2026-11-15 (message sent 22:24, Asia/Dhaka). G-01, OD-01, OD-03 and OD-07 were approved at conversation level on 2026-11-15 (message sent 23:05, Asia/Dhaka), and recorded here on the owner's instruction of 23:17. Every other item is PENDING or NEEDS VERIFICATION. Revision 6 adds two owner-requested proposed feature systems and 25 PENDING decision cards; it does not approve their unresolved policy or implementation details. This document contains no application code, no endpoint definitions and no database schema, and authorises no development. **OD-01 approves the approach only; creating the Backend Functional Specification is not authorised.**
 
 **Sources:** Mobile Functional Master Specification v2.1-DRAFT (v2.1), Development Plan and Implementation Roadmap 1.0-DRAFT (Roadmap), Final Independent Review Report of v2 (Review). Statements about the original phase prompts (P0 to P9) are as reported by v2.1; they were not re-read from the original files. The Roadmap text supplied ended at Section 5.4; Sections 6-14 were not available.
@@ -2509,5 +2528,33 @@ No BR-DEC or MSG-DEC row is added to the approval table because none is approved
 | 6 | 2026-11-18 | Added owner-requested Business Role Assignment & Permission and Unified Messaging & Communication change systems; 12 BR and 13 MSG decision cards; cross-cutting governance, conflicts, dependencies, traceability, status arithmetic and proposed ordering. | No new approval. All 25 new cards are PENDING; DEC-010, G-10 and all other pre-existing unresolved items retain their statuses. |
 
 Revision 6 does not claim implementation, test evidence or detailed policy approval. It preserves the Revision 5 approval record verbatim apart from its section number and records the proposed systems without authorizing application development.
+
+## Phase 04.1 scoped approval
+
+Owner approved on 2026-12-09 (Asia/Dhaka), Phase 04.1 only. Private draft ownership is assigned to the active Founder account role, with multiple businesses per role. Optional fields: businessName (160), description (5000), industry (existing industry code), businessStage (existing business_stage code), location (160). Blank text clears the field. Untitled Business is a display fallback. The only state is draft. Public IDs are UUIDs. POST and GET /api/v1/me/businesses, GET and PATCH /api/v1/me/businesses/:businessId, and GET /api/v1/me/businesses/summary are approved. POST requires Idempotency-Key and PATCH requires If-Match (409 STALE_VERSION on conflict). Summary fields are totalBusinesses and draftBusinesses across the full owner scope. All other pending decisions retain their status.
+
+## Phase 04.2 scoped owner approval
+
+On 2026-12-09 (Asia/Dhaka) the owner approved the [Phase 04.2 draft wizard contract](phases/PHASE_04_2_CONTRACT_PROPOSAL.md). This covers four optional Business summaries, a resumable checkpoint, additive owner-only Business API fields, and navigation-boundary autosave.
+
+**Owner decision — current seven-step wizard order (2026-12-13, Asia/Dhaka).** The owner explicitly approves this current Business Creation Wizard:
+
+1. Business Basics
+2. Business Model
+3. Market & Competition
+4. Team & Founder Capability
+5. Funding & Requirements
+6. Traction & Customer Validation
+7. Review
+
+This decision supersedes the 2026-12-09 Phase 04.2 proposal's deferred fifth Funding slot. Funding/Requirements fields remain governed by their existing scoped approvals, including Phase 04.3 and the exact C1/C2/C3 boundaries in Phase 04.10A. This decision approves order and labels; it does not approve unresolved broader financial terms, public disclosure, production file infrastructure, AI provider use, Admin implementation, or later phases. All unrelated pending decisions retain their status.
+
+## Phase 04.3 scoped owner approval
+
+On 2026-12-09 (Asia/Dhaka) the owner approved the [Phase 04.3 Funding and Professional Requirements contract](phases/PHASE_04_3_CONTRACT_PROPOSAL.md). The decision covers optional exact BDT target and purpose, an aggregate set of up to 20 skills drawn from the local shared catalogue, an optional Business-specific capability note, and the Funding checkpoint. Existing owner scope, revision and draft-only lifecycle apply. Structured compensation, experience and availability, individual openings, investment types and multi-investor rules remain deferred.
+
+## Phase 04.4 scoped owner approval
+
+On 2026-12-09 (Asia/Dhaka) the owner approved the [Phase 04.4 private media and documents contract](phases/PHASE_04_4_CONTRACT_PROPOSAL.md). Local storage is explicitly development-only. PDF upload and retrieval are disabled by default and require explicit opt-in for non-sensitive synthetic local QA without scanning. Clean up controlled temporary files, previews and caches after use and scope changes. Detached and retained bytes count toward quota, with no permanent deletion. Retry reflects current revision and active associations. Production storage, sharing, scanning and retention remain pending.
 
 *End of document.*

@@ -138,11 +138,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const authenticatedFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     if (!accessToken || !refreshToken) throw new Error('Authentication is required.');
     const generation = sessionGeneration.current;
+    const assertCurrentSession = () => {
+      if (generation !== sessionGeneration.current) throw new Error('The session changed while the request was running.');
+    };
     const send = (accessToken: string) => fetch(path, {
       ...init,
       headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
     });
     const response = await send(accessToken);
+    assertCurrentSession();
     async function invalidateIfCurrent(response: Response) {
       if (response.status !== 403 && response.status !== 423 && !isExpiredSession(response.status)) return;
       const body = response.status === 403 ? await response.clone().json().catch(() => null) : null;
@@ -158,7 +162,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await invalidateIfCurrent(response);
       return response;
     }
-    if (generation !== sessionGeneration.current) return response;
     if (renewal.current?.token !== refreshToken) {
       const rotate = async () => {
         try {
@@ -188,8 +191,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       renewal.current = { token: refreshToken, promise: rotate() };
     }
     const renewed = await renewal.current.promise;
-    if (generation !== sessionGeneration.current) return response;
+    assertCurrentSession();
+    const method = (init.method ?? 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') {
+      throw new Error('Your session was refreshed. Review your changes and submit again.');
+    }
     const retried = await send(renewed.accessToken);
+    assertCurrentSession();
     await invalidateIfCurrent(retried);
     return retried;
   }, [accessToken, refreshToken]);

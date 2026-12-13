@@ -665,7 +665,7 @@ Full evidence and audit section references are in Appendix B (AUD-D01 … AUD-D1
 
 | ID | Requirement | Pri. | Status | Rel. | Source |
 |---|---|---|---|---|---|
-| BIZ-001 | A Founder shall create a Business via a multi-step wizard. UXP step set: Basics → Business Model → Market & Competition → Team/Founder Capability → Funding Requirement → Traction/Customer Validation → Review. P3's in-scope fields are narrower — **the field set shall be reconciled with the actual schema** (DEP-006). Each field that feeds scoring shall be labelled with its scoring factor. | Must | PAR | R1 | UXP §7.2; P3; P4; AUD §4; v2.1 regrade (F-03): audit observes the domain; the rule-level behaviour in this row is not evidenced by AUD |
+| BIZ-001 | A Founder shall create a Business via a multi-step wizard. Owner-approved current step set (2026-12-13): Business Basics → Business Model → Market & Competition → Team & Founder Capability → Funding & Requirements → Traction & Customer Validation → Review. P3's in-scope fields remain narrower than all product promises; see the approved field contracts. Each field that feeds scoring shall be labelled with its scoring factor. | Must | PAR | R1 | UXP §7.2; P3; P4; AUD §4; current step order owner-approved; exact persistence fields are scoped in the Phase 04 contracts |
 | BIZ-002 | **Autosave** at every step; a Business may remain **Draft** and be resumed. Drafts are visible only to the owner. | Must | UNV | R1 | UXP §7.2; P3; AUD §4 (draft) |
 | BIZ-003 | The Review step of the Business creation flow shall show a **Readiness Score preview** with the note that the score recalculates on later edits. | Must | UNV | R1 | UXP §7.2 |
 | BIZ-003-B | The Review step shall also show a read-only preview of the Business's **Investment Type** state and the **Risk/Disclosure Notice** (depends on INV items; split from BIZ-003). | Must | UNV | R2 | UXP §7.2; INV-008; DEC-006 |
@@ -2487,6 +2487,12 @@ This specification is **documentation only**. It authorises **no** application d
 | Release | **R1 user submission plus minimum separate Web Admin review required by OD-03; exact Admin inventory PA under OD-10.** |
 
 ### FEAT-009 — Business creation and management
+
+**Phase 04.3 owner approval (2026-12-09).** Step 4 includes optional Business-level professional requirements and Step 5 records the optional declared BDT target and purpose. Review and Details show server-confirmed values. See the [approved contract](phases/PHASE_04_3_CONTRACT_PROPOSAL.md).
+
+**Phase 04.2 owner approval (2026-12-09; current ordering confirmed 2026-12-13).** The private draft wizard has seven steps: Business Basics, Business Model, Market & Competition, Team & Founder Capability, Funding & Requirements, Traction & Customer Validation, and saved-data Review. The owner explicitly approved Funding at step 5; the original deferral is superseded. Continue and Save and Exit save the draft and resume checkpoint to the server under the [current approved contract](phases/PHASE_04_2_CONTRACT_PROPOSAL.md). Field semantics remain limited to their scoped approvals.
+
+**Phase 04.1 owner approval (2026-12-09, Asia/Dhaka).** The active Founder can create, open, list and edit multiple private server-saved drafts. The five optional fields are Business name (160), description (5000), industry (existing catalogue), Business stage (existing catalogue) and location (160). Home shows owner-wide Business and draft counts, with navigation to real draft records. See the Decision Register for the exact scope. The full wizard and step autosave are subsequent work.
 | Element | Specification |
 |---|---|
 | Purpose | Let a Founder describe a business, obtain a Readiness Score, and publish it for discovery (MPS §7(2)). |
@@ -2504,6 +2510,8 @@ This specification is **documentation only**. It authorises **no** application d
 | Release | **R1**; BIZ-003-B/BIZ-004 investment preview R2/PA. |
 
 ### FEAT-010 — Business documents and file uploads
+
+**Phase 04.4 owner approval (2026-12-09).** The [scoped local contract](phases/PHASE_04_4_CONTRACT_PROPOSAL.md) covers private Business Logo and Cover, plus Pitch Deck and Business Plan PDFs restricted to explicitly enabled synthetic QA. Draft ownership governs reads even when the saved stage tag is Public.
 | Element | Specification |
 |---|---|
 | Purpose | Let a Founder attach pitch deck, plan and financial documents tagged by disclosure stage (BIZ-011). |

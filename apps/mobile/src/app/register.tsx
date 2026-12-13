@@ -116,7 +116,9 @@ export default function RegisterScreen() {
         const keys = Object.keys(error.fieldErrors);
         const target = keys.some((key) => personal.includes(key)) ? 1 : keys.some((key) => roleFields[role].includes(key)) ? 2 : 3;
         setStep(target); setErrors(error.fieldErrors);
-        setRequestError(error.status === 409 ? 'Registration could not be completed. If you already have an account, sign in.' : error.message);
+        setRequestError(error.status === 409
+          ? 'Registration could not be completed. Review your email address in Personal details, or sign in if you already have an account.'
+          : error.message);
       } else setRequestError('Registration could not be completed. Please try again.');
     } finally { submitting.current = false; setBusy(false); }
   }
