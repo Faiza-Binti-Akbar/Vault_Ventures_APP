@@ -1,11 +1,15 @@
-# Vault Ventures Mobile App - Decisions Register
+﻿# Vault Ventures Mobile App - Decisions Register
 
-## Phase 04.10A scoped owner approval — 2026-12-11
+## Phase 05.1 owner-scoped data alignment approval - 2026-12-14
 
-The owner selected **“Approve C1, C2 and C3 design boundaries”** against the concrete C1–C3 packages in `docs/phases/PHASE_04_10A_IMPLEMENTATION_REPORT.md`. This authorizes Participant implementation inside those packages: private nonbinding legacy investment-mode preferences/proposals; a bounded multi-PDF collection under the existing synthetic local-only gates; and the exact AI source/consent design boundary. No binding financial terms, automatic Deal agreement, public/counterparty disclosure, genuine Admin approval, production storage/scanning/retention or external AI provider/data-use policy is approved. No provider call/generated result may be enabled until the actual provider/model/data-use/region/retention and credentials are approved. Existing wider G-09/DEC-006, OD-05/OD-10 and DEC-042 remain pending outside these narrow packages. No later phase or Git history mutation is authorized.
+The owner approved separate optional Participant matching-readiness fields while preserving historical/profile data: Professional `professionalExperienceLevel` (`entry | experienced | expert`) is distinct from skill proficiency; `availabilityCommitment` (`part_time | full_time | flexible`) is distinct from weekly hours and available-from date; Investor `involvementPreference` (`passive | advisory | hands_on | flexible`) is distinct from the legacy free-text involvement level. These fields are nullable; null means unknown/unspecified. No threshold, inference, matching weight, or public disclosure is approved by this entry. Existing values remain unchanged. `investor_type` (`large | small_micro`) remains unmapped to private Business investment modes while G-09 / DEC-006 is PENDING; compatibility and related filtering remain unavailable. This is scoped approval for Phase 05.1 data alignment only and does not resolve other pending Phase 05 decisions.
+
+## Phase 04.10A scoped owner approval â€” 2026-12-11
+
+The owner selected **â€œApprove C1, C2 and C3 design boundariesâ€** against the concrete C1â€“C3 packages in `docs/phases/PHASE_04_10A_IMPLEMENTATION_REPORT.md`. This authorizes Participant implementation inside those packages: private nonbinding legacy investment-mode preferences/proposals; a bounded multi-PDF collection under the existing synthetic local-only gates; and the exact AI source/consent design boundary. No binding financial terms, automatic Deal agreement, public/counterparty disclosure, genuine Admin approval, production storage/scanning/retention or external AI provider/data-use policy is approved. No provider call/generated result may be enabled until the actual provider/model/data-use/region/retention and credentials are approved. Existing wider G-09/DEC-006, OD-05/OD-10 and DEC-042 remain pending outside these narrow packages. No later phase or Git history mutation is authorized.
 
 
-## Phase 04.6 scoped owner approval — 2026-12-10
+## Phase 04.6 scoped owner approval â€” 2026-12-10
 
 The owner approved `docs/phases/PHASE_04_6_CONTRACT_PROPOSAL.md` with mandatory amendments. This scoped entry supersedes conflicting proposal text and historical pending statements only for Phase 04.6 Participant implementation:
 
@@ -111,7 +115,7 @@ This approval is not production/physical-device acceptance and does not authoriz
 | Decision | OD-01 Option A - all domains. **Approves the approach only.** |
 | Approver / date | Project owner (explicit statement in chat) / 2026-11-15 (message sent 23:05, Asia/Dhaka) |
 | Coverage | All MPS Must-Have requirements; all MPS Should-Have requirements; business rules and functional responsibilities; roles and permissions; workflows and state transitions; security and authorization requirements; audit logging and data protection obligations; Admin-related backend responsibilities; business-level data requirements. |
-| Boundaries | Exclude MPS Future Scope (§27). Distinguish Must-Have from Should-Have. Use the provisional R1/R2/R3 tags from v2.1 and do not treat the proposed allocation as approved G-07. Mark unresolved requirements PENDING or GATED. Preserve traceability to the original requirements and decision IDs. Do not invent missing business rules. |
+| Boundaries | Exclude MPS Future Scope (Â§27). Distinguish Must-Have from Should-Have. Use the provisional R1/R2/R3 tags from v2.1 and do not treat the proposed allocation as approved G-07. Mark unresolved requirements PENDING or GATED. Preserve traceability to the original requirements and decision IDs. Do not invent missing business rules. |
 | Explicit exclusions | REST API endpoint definitions; database schemas or SQL; application code; backend implementation; mobile implementation; Admin Dashboard implementation. |
 | Authorisation status | **The Backend Functional Specification must not be generated until the owner separately authorises its creation.** That authorisation has not been given. |
 
@@ -554,7 +558,7 @@ Items already approved (G-00, G-01, OD-01, OD-03, OD-07) are removed from the or
 
 **Recommendation (historical proposal):** Option C. This differs from v2.1 (which proposed B because legacy web routes existed). The project owner selected and approved Option C on 2026-11-30; see the approval log.
 
-**Owner decision:** Option C — in-app one-time codes for email verification and password recovery. Approved by the project owner on 2026-11-30 (Asia/Dhaka). Email delivery provider/activation remains deferred; the decision does not authorize SMTP or physical-device acceptance.
+**Owner decision:** Option C â€” in-app one-time codes for email verification and password recovery. Approved by the project owner on 2026-11-30 (Asia/Dhaka). Email delivery provider/activation remains deferred; the decision does not authorize SMTP or physical-device acceptance.
 
 ### G-05 / DEC-053 - Session lifetime, re-authentication and multi-device policy
 
@@ -1435,38 +1439,37 @@ For compatible Participant migrations within the approved local scope, the stand
 
 **Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
 
-### DEC-015 - Readiness weights, thresholds, bands (Phase 5 spec absent)
+### DEC-015 - Readiness and Participant matching policy
 
 | Field | Value |
 |---|---|
-| Status | **PENDING** |
+| Status | **APPROVED — Participant matching policy, Phase 05.2** |
 | Approval tier | 4 |
 | Priority | P2 |
 | Affects | AI-004 |
 | Evidence needed | None required. |
 
-**Question:** Decide: Readiness weights, thresholds, bands (Phase 5 spec absent).
+**Owner approval:** Participant project owner, 2026-12-14. Scope: Phase 05.2 deterministic matching; this does not approve Investor/Admin access to Readiness scores or external AI.
 
-**Options**
+**Approved Investor weights:** Industry 30%; individual funding feasibility 20%; Business stage 15%; risk 15%; location 10%; involvement 10%.
 
-- **Option 1 - You supply the Phase 5 specification** - As in v2.1 section 19.3.
-  - Advantages: Simple and sourced.
-  - Risks: Excludes the alternative.
-- **Option 2 - Define new weights for the Node backend** - As in v2.1 section 19.3.
-  - Advantages: Fuller capability.
-  - Risks: More scope.
+**Approved Professional weights:** Required skills 40%; declared industry experience 15%; experience level 15%; availability 15%; location 10%; compensation model 5%.
 
-**Dependencies:** See affected IDs.
+Weights are normalized integer percentages summing to 100 per role. Funding feasibility is unknown until an authorized individual-contribution contract exists; total Business funding target is not an individual cheque requirement. Multi-industry preference membership is exact. Industry, stage, risk, involvement, commitment, location, experience and compensation comparisons follow the approved Phase 05.2 implementation report formulas. No hour threshold, geographic inference, skill-proficiency requirement, investment-mode mapping or blank-compensation default is inferred.
 
-**Recommendation (PROPOSAL, not approved):** Needs your input; 'extract from code' is no longer possible. (proposal, not approved)
+**Evidence-aware aggregation:** Let `W = Σw_i`, `E = Σ(w_i × e_i)`, and `C = Σ(w_i × e_i × s_i)`. Compatibility is `100 × C/E`; completeness is `100 × E/W`; ranking value is `100 × C/W`, so ranking value equals compatibility × completeness / 100. Use unrounded values internally and round only for display. If E is zero, compatibility is null. Unknown evidence contributes zero evidence and zero positive contribution and remains in the denominator. Partially known skills use resolved catalogue requirements / all declared requirements as coverage and matched / resolved requirements as compatibility for the known portion; unresolved unlisted or inactive requirements stay in the full requirement denominator. A missing candidate skill declaration is unknown, not a mismatch. An explicit empty skills declaration can be scored only if the input contract records that declaration as authoritative.
 
-**Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
+An overall score is eligible for publication and ranking only with at least 70% completeness and fully known primary-factor evidence (`e_i = 1.0` for Investor industry and Professional skills); partial primary coverage does not qualify. Formula-derived compatibility and ranking value remain mathematically consistent internally whenever `E > 0`, including for ineligible candidates, but those candidates receive no grade, remain unranked and must not be published as recommendations. When `E = 0`, compatibility is null and ranking value is zero. Grades use unrounded compatibility: Strong >=80, Good >=65, Partial >=50, otherwise Low. Ranked results order by ranking value, then completeness, compatibility and stable public identifier. Formula version and immutable input snapshot identity travel together in every result. Applicability is fixed per role and may not be changed by user input; no factor is N/A in version 1. Scores are stateless and deterministic; no match-result persistence is approved or needed in this version. Removing evidence cannot increase ranking value when the approved factor set and underlying requirements are unchanged. Scores do not imply investment, employment, verification or approval.
+
+**Privacy gate (owner conditional approval, 2026-12-14):** The field matrix and purpose-specific consent model in `PHASE_05_2_MATCHING_PROJECTION_PROPOSAL.md` are approved for Participant implementation subject to explicit Founder publication remaining separate from Admin approval; per-purpose and revision-bound revocable consent; score/ranking inference disclosure; no unapproved raw-value exposure; and current authorization rechecks. `business-teaser-v1` is unchanged. Matching projections and append-only consent evidence are Participant-owned. Production result emission remains disabled until genuine Admin review, publication, moderation/suspension and revocation contracts are integrated and authorized. Only an explicitly synthetic isolated QA schema under `NODE_ENV=test` can exercise end-to-end projection-backed results. Founder counterparty discovery remains gated to Phase 05.3. No general audit-log integration, retention/purge policy, AI provider use, investment-type mapping or private investment amount is approved by this clarification. External AI remains governed by DEC-042.
+
+**Dependencies:** API-E-031 and applicable BE-AI-005..013. DEC-018/019/042, G-09/DEC-006 and Founder discoverability remain separately gated.
 
 ### DEC-018 - Which Should-Have items enter a release
 
 | Field | Value |
 |---|---|
-| Status | **PENDING** |
+| Status | **PENDING — scoped owner approval for Phase 05.3** |
 | Approval tier | 4 |
 | Priority | P2 |
 | Affects | SCP-004 |
@@ -1490,6 +1493,8 @@ For compatible Participant migrations within the approved local scope, the stand
 **Recommendation (PROPOSAL, not approved):** Defer all until R1 is stable. (proposal, not approved)
 
 **Owner decision:** NOT YET DECIDED. Chosen option: ______ Approver: ______ Date: ______
+
+**Scoped owner decision (Participant, 2026-12-14):** Saved Opportunities (`DSC-014` / `DB-E065`) and Investor Reverse Discovery (`PRO-009`) are approved for the current Phase 05.3 implementation scope. This is a scoped allocation only; it does not approve other Should-Have items, saved searches/alerts (`DSC-015` / `DB-E066`), portfolio/reputation metrics (`DEC-040`), Deal Manager/Admin features, or a general release-wide allocation. Investor reverse-discovery is explicit opt-in. Phase 05.3 applies the approved independent general-discovery and match-candidate consents and the limited public field allowlist recorded in its owner authorization. Matching consent for a Participant's own Business recommendations remains a separate, existing purpose and is not changed by this decision. Founder discovery requires an active Founder role and an owned selected Business with genuine Admin approval, explicit Founder publication and current eligibility; no new Tier-1 rule is approved. Production remains fail-closed until genuine Admin integration exists. DEC-018 remains pending for all other Should-Have scope.
 
 ### DEC-019 - Global search scope
 
@@ -2436,7 +2441,7 @@ All cards in this section have **Status: PENDING**. Their recommendations are pr
 
 **Phase 01 Step 01.1 local MVP implementation approval (2026-11-29, Asia/Dhaka).** The owner approved additive Participant schema fields under existing migration governance, reuse of canonical profile fields, and restricted read-only public signup catalogs. The local demo uses the readable existing DEMO_TERMS and DEMO_SIMULATION versions with separate unchecked acceptances. New signup passwords require at least 12 characters, uppercase, lowercase and a number on client and server. Existing credentials remain valid. Signup creates a Tier 0 unverified account and requires explicit Sign In. Email and phone verification remain in their subsequent steps, subject to their applicable decisions. Final legal text and broader production decisions remain open.
 
-**Phase 01 Step 01.1 — owner-approved registration structure (2026-11-29, Asia/Dhaka).** The participant Sign Up wizard uses the four steps below. This scoped direction supersedes the earlier option of deferring these minimum fields until after first sign-in.
+**Phase 01 Step 01.1 â€” owner-approved registration structure (2026-11-29, Asia/Dhaka).** The participant Sign Up wizard uses the four steps below. This scoped direction supersedes the earlier option of deferring these minimum fields until after first sign-in.
 
 1. Select exactly one starting role from Founder, Investor and Skilled Professional.
 2. Require full name, email address, phone number, location, password and password confirmation.
@@ -2537,7 +2542,7 @@ Owner approved on 2026-12-09 (Asia/Dhaka), Phase 04.1 only. Private draft owners
 
 On 2026-12-09 (Asia/Dhaka) the owner approved the [Phase 04.2 draft wizard contract](phases/PHASE_04_2_CONTRACT_PROPOSAL.md). This covers four optional Business summaries, a resumable checkpoint, additive owner-only Business API fields, and navigation-boundary autosave.
 
-**Owner decision — current seven-step wizard order (2026-12-13, Asia/Dhaka).** The owner explicitly approves this current Business Creation Wizard:
+**Owner decision â€” current seven-step wizard order (2026-12-13, Asia/Dhaka).** The owner explicitly approves this current Business Creation Wizard:
 
 1. Business Basics
 2. Business Model

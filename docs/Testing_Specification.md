@@ -1,4 +1,4 @@
-# Vault Ventures Mobile App - Complete Testing Specification
+﻿# Vault Ventures Mobile App - Complete Testing Specification
 
 **Document:** 6 of 6
 **Edition:** 0.1-DRAFT
@@ -86,7 +86,7 @@ Each test gets a tenant-labelled fixture namespace and deterministic clock/reque
 
 ### 4.1 Reusable detailed procedure
 
-Every ID inherits: related requirement/API/entity; actor; preconditions; synthetic data; ordered arrange/authenticate/act/assert/audit/cleanup steps; expected result; priority; level/type; release gate; status NOT RUN. Catalogue rows add scenario-specific deltas. No vague “works correctly” assertion is sufficient.
+Every ID inherits: related requirement/API/entity; actor; preconditions; synthetic data; ordered arrange/authenticate/act/assert/audit/cleanup steps; expected result; priority; level/type; release gate; status NOT RUN. Catalogue rows add scenario-specific deltas. No vague â€œworks correctlyâ€ assertion is sufficient.
 
 ---
 
@@ -128,8 +128,10 @@ Rejected-request resubmission remains a conditional branch under AD-DEC-02, not 
 | TS-TC-027 | Publish readiness failures and DEC-031 variants. | Reasons returned; no mandatory Admin gate assumed. |
 | TS-TC-028 | Protected document list/retrieval by stages. | Locked metadata minimized; retrieval audited; raw key absent. |
 | TS-TC-029 | Discovery filters/search/pagination. | Published, unsuspended teasers only; stable authorized pages. |
+| TS-TC-029 extension (Phase 05.1) | Search beyond 10 records; combine/remove public industry, stage and location facets; stable keyset paging; invalid/changed cursors; SQL metacharacters; own/draft/pending/rejected/approved-unpublished/unpublished/suspended-owner exclusion; immutable teaser digest and Stage 1 field allowlist. | More than 10 isolated synthetic published fixtures are discoverable without private fields, duplicate page rows, fabricated scores or non-published records. |
 | TS-TC-030 | Readiness calculation/explanation. | Versioned inputs/weights; incomplete flags; no authorization effect. |
 | TS-TC-031 | Matching deterministic alternative. | E031 returns consistent explanation without DB-E031/E032. |
+| TS-TC-031 extension (Phase 05.2) | Isolated projection-backed matching with 20–50 synthetic Businesses; full and partial evidence; Investor/Professional role isolation; consent grant/withdrawal; current approved+published submission and revision; global ranking/keyset pages; tampered, stale, role/profile/consent/projection-bound cursors; hidden own listings; safe factors; projection tamper and immutable-trigger rejection. | Investor and Professional receive only currently eligible opted-in published teasers and backend-derived DEC-015 outputs; withdrawal/revision changes invalidate cursors and exclude candidates; Founder counterparty discovery stays Phase 05.3-gated; production-mode request remains locked. |
 | TS-TC-032 | Persisted matching MC3 alternative. | Same contract; persisted result/factors correct; conditional only. |
 | TS-TC-033 | Interest/response/Connection uniqueness. | Correct parties; no duplicate relationship; decline rules gated. |
 | TS-TC-034 | AI score manipulation attempt. | Cannot advance stage, grant permission or expose documents. |
@@ -293,7 +295,7 @@ Each TS-DB-nnn maps to DB-Ennn and verifies documented columns/types/nullability
 
 This maps 80/80 entity IDs. Transaction suites additionally cover verification decision, Deal transition, agreement, milestone confirmation, financial revision/event, invitation acceptance, grant/revocation, delegated proposal and conversation send.
 
-Migration tests apply M01..M10 core, MC groups independently, MP1→MP2→MP3a..d, M11→MP4, and M12. R1 Tier 1 executes on M01..M04 with the selected authentication alternative and no MP/M11/M12.
+Migration tests apply M01..M10 core, MC groups independently, MP1â†’MP2â†’MP3a..d, M11â†’MP4, and M12. R1 Tier 1 executes on M01..M04 with the selected authentication alternative and no MP/M11/M12.
 
 ---
 
@@ -367,11 +369,11 @@ Measure p50/p95/p99, throughput, error rate, database time/rows, lock wait, CPU/
 
 | ID | Actor journey | Acceptance |
 |---|---|---|
-| TS-UAT-001 | Founder→Connection→Deal→NDA→proposal→Founder confirmation | No skipped state; exact version |
-| TS-UAT-002 | Investor independently confirms→simulated Agreement | No delegate substitution |
-| TS-UAT-003 | Milestones→Founder mark→counterparty confirm→Completed→feedback | Next unlock only after confirm |
+| TS-UAT-001 | Founderâ†’Connectionâ†’Dealâ†’NDAâ†’proposalâ†’Founder confirmation | No skipped state; exact version |
+| TS-UAT-002 | Investor independently confirmsâ†’simulated Agreement | No delegate substitution |
+| TS-UAT-003 | Milestonesâ†’Founder markâ†’counterparty confirmâ†’Completedâ†’feedback | Next unlock only after confirm |
 | TS-UAT-004 | Finance Manager delegated counter then revoked | Counter succeeds before; only derived authority ends after |
-| TS-UAT-005 | Financial version→submit branch→Founder attest→Investor discrepancy | Immutable/events; pending submit policy respected |
+| TS-UAT-005 | Financial versionâ†’submit branchâ†’Founder attestâ†’Investor discrepancy | Immutable/events; pending submit policy respected |
 | TS-UAT-006 | Internal Admin authentication | No public registration/participant identity |
 | TS-UAT-007 | Tier 1 queue/evidence/decision | R1 independent path and audit |
 | TS-UAT-008 | Concurrent Admin decisions | One outcome; rollback integrity |
@@ -425,7 +427,7 @@ No uncovered active requirement family was identified. Exact unresolved option o
 
 Severity: S1 security/data loss/authority breach; S2 mandatory workflow unavailable or material integrity failure; S3 limited functional defect/workaround; S4 cosmetic/documentation. Priority P0..P3 is triage order and may differ from severity.
 
-Lifecycle: New→Triaged→Assigned→In Progress→Fixed→Ready for Retest→Verified→Closed; Reopened if reproduction remains or regression appears. Release blockers are open S1, unaccepted selected-scope S2, mandatory Tier 1 failure, authority/privacy breach, migration/integrity failure or missing required evidence.
+Lifecycle: Newâ†’Triagedâ†’Assignedâ†’In Progressâ†’Fixedâ†’Ready for Retestâ†’Verifiedâ†’Closed; Reopened if reproduction remains or regression appears. Release blockers are open S1, unaccepted selected-scope S2, mandatory Tier 1 failure, authority/privacy breach, migration/integrity failure or missing required evidence.
 
 Defect template: ID; title; build/environment; severity/priority; requirement/test; preconditions/data; ordered reproduction; expected/actual; sanitized evidence/request ID; frequency; security/privacy label; suspected component; owner; decision gate; regression scope; status.
 
@@ -456,7 +458,7 @@ Defect template: ID; title; build/environment; severity/priority; requirement/te
 | TS-R-009 | Traceability drift | ID validation at document/build review |
 | TS-R-010 | Unapproved target becomes gate | Mark thresholds PENDING |
 
-Release profiles: M01..M10 core; MC groups only if selected; MP1→MP2; MP3a..d; M11→MP4; M12 later. R1 Tier 1 must pass on M01..M04 and selected auth alternative without MP/M11/M12.
+Release profiles: M01..M10 core; MC groups only if selected; MP1â†’MP2; MP3a..d; M11â†’MP4; M12 later. R1 Tier 1 must pass on M01..M04 and selected auth alternative without MP/M11/M12.
 
 ---
 
@@ -484,3 +486,8 @@ This 0.1-DRAFT defines 313 tests: 60 functional, 113 API, 80 database, 20 securi
 TESTING-SPEC-DOC6-0.1-DRAFT-END-MARKER
 
 **END OF DOCUMENT - Testing_Specification.md**
+
+
+### Phase 05.3 focused verification addendum
+
+Use a 20–50-record isolated synthetic MariaDB schema. Required cases include independent general/match-candidate consent, existing Phase 05.2 receiving-consent preservation, public-field allowlist across search/filter/detail/match/saved results, Founder eligible Business and publication gates, DEC-015 score reuse, cross-account/role/Business bookmark isolation, idempotent duplicate saves/removes, unavailable-target opaque rows/removal, cursor stability, production fail-closed response, stale role/business requests and concurrent duplicate writes. No totals or protected metadata may leak through page boundaries or errors. Never run these migrations against the existing development database for this phase's verification.

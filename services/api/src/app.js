@@ -43,6 +43,11 @@ app.post('/api/v1/me/roles', participantAuth, changeRole(true));
 app.put('/api/v1/me/active-role', participantAuth, changeRole(false));
 app.use('/api/v1/me/profile', profileRouter);
 app.use('/api/v1/me/businesses', require('./modules/businesses/business.routes'));
+app.use('/api/v1/discovery', require('./modules/discovery/participant-profiles').createParticipantDiscoveryRouter());
+app.use('/api/v1/discovery', require('./modules/discovery/businesses').createBusinessDiscoveryRouter());
+app.use('/api/v1/me/discoverability', require('./modules/profiles/discoverability.routes').createDiscoverabilityRouter());
+app.use('/api/v1/saved-items', require('./modules/bookmarks/routes').createBookmarksRouter());
+app.use('/api/v1/matches', require('./modules/matching/routes').createMatchingRouter());
 app.get('/api/v1/reference-data/:listCode', participantAuth, getProfileCatalog);
 
 app.use((req, res, next) => {

@@ -13,7 +13,31 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   require('dotenv').config({ quiet: true });
   assert.equal(process.env.DB_HOST, '127.0.0.1');
   assert.equal(process.env.DB_PORT, '3307');
-  assert.equal(process.env.DB_NAME, 'vault_ventures_mobile');
+  const isolatedQa = process.env.SIGNUP_QA_ISOLATED === 'true';
+  let qaAdmin;
+  let qaDatabase;
+  if (isolatedQa) {
+    const mysql = require('mysql2/promise');
+    const { loadMigrations, runMigrations } = require('../scripts/run-migrations');
+    const config = { host: process.env.DB_HOST, port: Number(process.env.DB_PORT), user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD, multipleStatements: true };
+    qaDatabase = `vault_signup_qa_${randomBytes(6).toString('hex')}`;
+    qaAdmin = await mysql.createConnection({ ...config, user: 'root', password: '' });
+    await qaAdmin.query('CREATE DATABASE ?? CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci', [qaDatabase]);
+    await qaAdmin.query('GRANT ALL PRIVILEGES ON ??.* TO ?@?', [qaDatabase, config.user, 'localhost']);
+    await qaAdmin.changeUser({ database: qaDatabase });
+    await runMigrations({ connection: qaAdmin, migrations: await loadMigrations(), includeDemoCatalog: true, log: () => {} });
+    const { DEMO_LEGAL_DOCUMENTS } = require('../src/modules/auth/demo-legal-documents');
+    for (const document of DEMO_LEGAL_DOCUMENTS) await qaAdmin.execute(
+      'INSERT INTO legal_document_versions (doc_type,version_label,body_text,content_sha256,effective_from,retired_at) VALUES (?,?,?,?,?,NULL)',
+      [document.documentCode, document.version, document.body, document.contentSha256, document.effectiveFrom]);
+    process.env.DB_NAME = qaDatabase;
+    process.env.SESSION_PERSISTENCE_ENABLED = 'true';
+    process.env.REGISTRATION_PERSISTENCE_ENABLED = 'true';
+    process.env.JWT_ACCESS_SECRET = randomBytes(48).toString('hex');
+  } else {
+    assert.equal(process.env.DB_NAME, 'vault_ventures_mobile', 'Use SIGNUP_QA_ISOLATED=true to avoid mutating the development database.');
+  }
   const mediaDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-profile-media-'));
   process.env.PROFILE_PHOTO_DIRECTORY = mediaDirectory;
   process.env.PROFILE_ROLES_DEMO_ENABLED = 'true';
@@ -74,6 +98,11 @@ test('local signup, protected profiles, login throttling and isolated email OTP 
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
+    if (qaAdmin) {
+      await qaAdmin.changeUser({ database: 'mysql' });
+      await qaAdmin.query('DROP DATABASE IF EXISTS ??', [qaDatabase]);
+      await qaAdmin.end();
+    }
   });
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;

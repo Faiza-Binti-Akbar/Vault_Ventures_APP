@@ -21,12 +21,37 @@ export const palette = {
   highlightSoft: '#F8F0DE',
   positive: '#287154',
   positiveSoft: '#E8F3ED',
+  warning: '#826522',
+  warningSoft: '#F8F0DE',
+  roleInvestor: '#8B6B2E',
+  roleInvestorSoft: '#F5EFDF',
+  roleProfessional: '#665B91',
+  roleProfessionalSoft: '#F0EEF8',
   negative: '#B44242',
   negativeSoft: '#F9EAEA',
   whiteMuted: 'rgba(255,255,255,0.72)',
   whiteBorder: 'rgba(255,255,255,0.19)',
+  scrim: 'rgba(16,31,46,0.4)',
   white: '#FFFFFF',
   transparent: 'transparent',
+} as const;
+
+export const typography = {
+  caption: 12,
+  body: 15,
+  bodyLarge: 17,
+  title: 21,
+  heading: 26,
+  display: 32,
+} as const;
+
+export const spacing = {
+  xsmall: 4,
+  small: 8,
+  medium: 12,
+  large: 16,
+  xlarge: 24,
+  xxlarge: 32,
 } as const;
 
 export const colors = {
@@ -43,24 +68,6 @@ export const colors = {
   dangerSoft: palette.negativeSoft,
   success: palette.positive,
   successSoft: palette.positiveSoft,
-} as const;
-
-export const spacing = {
-  xsmall: 4,
-  small: 8,
-  medium: 12,
-  large: 16,
-  xlarge: 24,
-  xxlarge: 32,
-} as const;
-
-export const typography = {
-  caption: 12,
-  body: 15,
-  bodyLarge: 17,
-  title: 21,
-  heading: 26,
-  display: 32,
 } as const;
 
 export const radius = {

@@ -7,13 +7,13 @@ const ROLE_FIELDS = {
   founder: new Set([...COMMON, 'primaryIndustryCode', 'relevantExperience']),
   investor: new Set([
     ...PERSONAL_FIELDS, 'investorType', 'availableAmount', 'minAmount',
-    'maxAmount', 'locationPreference', 'involvementLevel',
+    'maxAmount', 'locationPreference', 'involvementLevel', 'involvementPreference',
     'industries', 'stagePreference', 'riskPreference',
   ]),
   professional: new Set([
     ...COMMON, 'availabilityHoursPerWeek', 'availableFrom', 'compensationType',
     'compensationMin', 'compensationMax', 'equityPct',
-    'skills', 'primarySkillCodes', 'experienceLevel',
+    'skills', 'primarySkillCodes', 'experienceLevel', 'professionalExperienceLevel', 'availabilityCommitment',
   ]),
 };
 
@@ -149,11 +149,15 @@ function validateProfileInput(role, body) {
     ['availableAmount', 'minAmount', 'maxAmount'].forEach((key) => optionalDecimal(body[key], key, fields));
     optionalText(body.locationPreference, 'locationPreference', fields, 160);
     optionalText(body.involvementLevel, 'involvementLevel', fields, 40);
+    // Structured preference is a separate private signal; legacy free text stays untouched.
+    if (body.involvementPreference != null && !['passive', 'advisory', 'hands_on', 'flexible'].includes(body.involvementPreference)) fields.push(fieldError('involvementPreference', 'Choose a supported involvement preference.'));
   }
   if (role === 'professional') {
     experiences(body.experiences, true, fields);
     if (body.availabilityHoursPerWeek !== undefined && body.availabilityHoursPerWeek !== null && (!Number.isInteger(body.availabilityHoursPerWeek) || body.availabilityHoursPerWeek < 0 || body.availabilityHoursPerWeek > 168)) fields.push(fieldError('availabilityHoursPerWeek', 'Availability must be 0 to 168 whole hours.'));
     if (body.availableFrom !== undefined && body.availableFrom !== null && !validDate(body.availableFrom)) fields.push(fieldError('availableFrom', 'Enter a valid calendar date in YYYY-MM-DD format.'));
+    if (body.professionalExperienceLevel != null && !['entry', 'experienced', 'expert'].includes(body.professionalExperienceLevel)) fields.push(fieldError('professionalExperienceLevel', 'Choose a supported professional experience level.'));
+    if (body.availabilityCommitment != null && !['part_time', 'full_time', 'flexible'].includes(body.availabilityCommitment)) fields.push(fieldError('availabilityCommitment', 'Choose a supported availability commitment.'));
     if (body.compensationType !== undefined && body.compensationType !== null && !['salary', 'equity', 'hybrid'].includes(body.compensationType)) fields.push(fieldError('compensationType', 'Compensation type must be salary, equity, or hybrid.'));
     ['compensationMin', 'compensationMax'].forEach((key) => optionalDecimal(body[key], key, fields));
     optionalDecimal(body.equityPct, 'equityPct', fields, 100);

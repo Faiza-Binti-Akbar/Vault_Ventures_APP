@@ -10,7 +10,7 @@ const WebSocket = require('ws');
 
 const apiRoot = path.resolve(__dirname, '../../../services/api');
 const expo = path.resolve(__dirname, '../.expo');
-const phase = ['042', '043', '043-preapproval', '044', '044-preapproval', '045', '046', '0412'].includes(process.env.BUSINESS_VISUAL_PHASE)
+const phase = ['042', '043', '043-preapproval', '044', '044-preapproval', '045', '046', '0412', '051'].includes(process.env.BUSINESS_VISUAL_PHASE)
   ? process.env.BUSINESS_VISUAL_PHASE : '041';
 const artifactPrefix = ['phase0411','phase047','phase049','phase0410','phase0410a','phase0412'].includes(process.env.BUSINESS_VISUAL_ARTIFACT) ? process.env.BUSINESS_VISUAL_ARTIFACT : phase === '042' ? 'phase042-wizard' : phase === '046' ? 'phase046' : `phase${phase}`;
 const closureRun = artifactPrefix === 'phase0410a';
@@ -33,10 +33,67 @@ async function wait(check, label, attempts = 120) {
 }
 
 async function main() {
-  console.log('Phase 04.11 browser QA: loading local API and database configuration.');
+  console.log('Browser QA: loading local API and database configuration.');
   require(path.join(apiRoot, 'node_modules/dotenv')).config({ path: path.join(apiRoot, '.env'), quiet: true });
-  if (process.env.DB_HOST !== '127.0.0.1' || process.env.DB_PORT !== '3307' ||
-      process.env.DB_NAME !== 'vault_ventures_mobile') throw new Error('Expected local Participant dev database.');
+  let qaConnection;
+  let qaDatabase;
+  if (phase === '051') {
+    if (process.env.DB_HOST !== '127.0.0.1' || process.env.DB_PORT !== '3307') throw new Error('Expected the established local MariaDB QA server.');
+    const mysql = require(path.join(apiRoot, 'node_modules/mysql2/promise'));
+    const base = { host: process.env.DB_HOST, port: Number(process.env.DB_PORT), user: process.env.DB_USER, password: process.env.DB_PASSWORD, multipleStatements: true };
+    qaDatabase = `vault_discovery_qa_visual_${randomBytes(5).toString('hex')}`;
+    qaConnection = await mysql.createConnection({ ...base, user: 'root', password: '' });
+    await qaConnection.query('CREATE DATABASE ?? CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci', [qaDatabase]);
+    await qaConnection.query('GRANT ALL PRIVILEGES ON ??.* TO ?@?', [qaDatabase, base.user, 'localhost']);
+    await qaConnection.changeUser({ database: qaDatabase });
+    process.env.DB_NAME = qaDatabase;
+    const { loadMigrations, runMigrations } = require(path.join(apiRoot, 'scripts/run-migrations'));
+    await runMigrations({ connection: qaConnection, migrations: await loadMigrations(), includeDemoCatalog: true, allowTemporaryM04: true, log: () => {} });
+    const { DEMO_LEGAL_DOCUMENTS } = require(path.join(apiRoot, 'src/modules/auth/demo-legal-documents'));
+    for (const document of DEMO_LEGAL_DOCUMENTS) await qaConnection.execute(
+      `INSERT INTO legal_document_versions (doc_type,version_label,body_text,content_sha256,effective_from,retired_at) VALUES (?,?,?,?,?,NULL)`,
+      [document.documentCode, document.version, document.body, document.contentSha256, document.effectiveFrom]);
+    const [[industry]] = await qaConnection.execute("SELECT id,value_code FROM reference_list_entries WHERE list_code='industry' AND is_active=1 ORDER BY sort_order,id LIMIT 1");
+    const [[stage]] = await qaConnection.execute("SELECT id,value_code FROM reference_list_entries WHERE list_code='business_stage' AND is_active=1 ORDER BY sort_order,id LIMIT 1");
+    const ownerPublicId = randomUUID();
+    const [owner] = await qaConnection.execute('INSERT INTO accounts (public_id,email,password_hash,display_name) VALUES (?,?,?,?)', [ownerPublicId, `${ownerPublicId}@fixture.example.invalid`, 'synthetic', 'Synthetic publisher']);
+    const [founderRole] = await qaConnection.execute("INSERT INTO account_roles (account_id,role_code,enrolled_at) VALUES (?,'founder',UTC_TIMESTAMP(3))", [owner.insertId]);
+    const rows = [];
+    for (let index = 1; index <= 1050; index++) {
+      const id = randomUUID();
+      const businessName = `Synthetic Venture ${String(index).padStart(4, '0')}`;
+      const location = index % 3 === 0 ? 'Chattogram' : 'Dhaka';
+      const snapshot = { id, businessName, description: `Circular economy venture opportunity ${index}`, industry: industry.value_code, industryLabel: 'Technology', businessStage: stage.value_code, stageLabel: 'Prototype', location, businessModelSummary: 'Synthetic public model summary', marketCompetitionSummary: null, tractionValidationSummary: null };
+      const json = JSON.stringify(snapshot); const digest = createHash('sha256').update(json).digest('hex');
+      rows.push({ id, businessName, location, json, digest });
+    }
+    for (let offset = 0; offset < rows.length; offset += 150) {
+      const batch = rows.slice(offset, offset + 150); const placeholders = batch.map(() => '(?,?,?,?,?,?,?,?,?,\'published\')').join(',');
+      const values = batch.flatMap((row) => [row.id, founderRole.insertId, randomUUID(), randomBytes(32).toString('hex'), row.businessName, 'Synthetic opportunity description', industry.id, stage.id, row.location]);
+      const [inserted] = await qaConnection.execute(`INSERT INTO businesses (public_id,owner_account_role_id,operation_key,operation_hash,business_name,description,industry_entry_id,stage_entry_id,location,status) VALUES ${placeholders}`, values);
+      const submissions = batch.map((row, index) => [randomUUID(), inserted.insertId + index, 1, 'business-teaser-v1', row.json, row.digest, 'approved']);
+      await qaConnection.query(`INSERT INTO business_submissions (public_id,business_id,content_revision,projection_version,snapshot_json,snapshot_sha256,status) VALUES ?`, [submissions]);
+    }
+    const excludedOwnerPublicId = randomUUID();
+    const [excludedOwner] = await qaConnection.execute("INSERT INTO accounts (public_id,email,password_hash,status) VALUES (?,?,?,'suspended')", [excludedOwnerPublicId, `${excludedOwnerPublicId}@fixture.example.invalid`, 'synthetic']);
+    const [excludedRole] = await qaConnection.execute("INSERT INTO account_roles (account_id,role_code,enrolled_at) VALUES (?,'founder',UTC_TIMESTAMP(3))", [excludedOwner.insertId]);
+    const excludedStatuses = [['pending_review','pending_review'],['rejected','rejected'],['approved','approved'],['unpublished','approved'],['published','approved']];
+    for (const [index, [businessStatus, submissionStatus]] of excludedStatuses.entries()) {
+      const id = randomUUID(); const ownerRoleId = index === 4 ? excludedRole.insertId : founderRole.insertId;
+      const snapshot = { id, businessName: `Excluded Synthetic Fixture ${index + 1}`, description: 'Must not appear in Discovery', industry: industry.value_code, industryLabel: 'Technology', businessStage: stage.value_code, stageLabel: 'Prototype', location: 'Dhaka', businessModelSummary: null, marketCompetitionSummary: null, tractionValidationSummary: null };
+      const json = JSON.stringify(snapshot); const digest = createHash('sha256').update(json).digest('hex');
+      const [business] = await qaConnection.execute("INSERT INTO businesses (public_id,owner_account_role_id,operation_key,operation_hash,business_name,status) VALUES (?,?,?,?,?,?)", [id, ownerRoleId, randomUUID(), randomBytes(32).toString('hex'), snapshot.businessName, businessStatus]);
+      await qaConnection.execute('INSERT INTO business_submissions (public_id,business_id,content_revision,projection_version,snapshot_json,snapshot_sha256,status) VALUES (?,?,1,?,?,?,?)', [randomUUID(), business.insertId, 'business-teaser-v1', json, digest, submissionStatus]);
+    }
+    process.env.SESSION_PERSISTENCE_ENABLED = 'true';
+    process.env.REGISTRATION_PERSISTENCE_ENABLED = 'true';
+    process.env.PROFILE_ROLES_DEMO_ENABLED = 'true';
+    process.env.NODE_ENV = 'development';
+    process.env.JWT_ACCESS_SECRET = randomBytes(48).toString('hex');
+    console.log(`Isolated browser QA schema ${qaDatabase}: 1,050 synthetic published businesses plus protected fixture schema.`);
+  } else if (process.env.DB_HOST !== '127.0.0.1' || process.env.DB_PORT !== '3307' || process.env.DB_NAME !== 'vault_ventures_mobile') {
+    throw new Error('Expected local Participant dev database.');
+  }
   process.env.PROFILE_COMPLETION_DEMO_ENABLED = 'true';
   process.env.PROFILE_ROLES_DEMO_ENABLED = 'true';
   const mediaRun = phase === '044' || evidenceRun;
@@ -59,6 +116,14 @@ async function main() {
   const originalFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (window.discoveryFail && url.pathname.startsWith('/api/v1/discovery/businesses')) {
+      window.discoveryFail = false;
+      throw new TypeError('Synthetic QA network interruption');
+    }
+    if (window.delayDiscovery && url.pathname === '/api/v1/discovery/businesses') {
+      window.discoveryDelayStarted = true;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
     if (window.failBusinessPatch && init?.method === 'PATCH' && url.pathname.startsWith('/api/v1/me/businesses/')) {
       window.failBusinessPatch = false;
       throw new TypeError('Simulated network interruption before PATCH');
@@ -129,17 +194,26 @@ async function main() {
     const password = 'Demo9' + randomBytes(16).toString('hex');
     const { catalogs, documents } = await request('/auth/signup-resources');
     console.log('Phase 04.11 browser QA: signup resources loaded.');
+    const startingRole = phase === '051' ? 'investor' : 'founder';
+    const firstDetails = startingRole === 'founder'
+      ? { name: 'QA Founder', phone: '+12025550110', location: 'Dhaka', occupation: 'Packaging engineer', industry: catalogs.industry[0].code, experience: 'Reusable packaging design.' }
+      : { name: 'QA Investor', phone: '+12025550111', location: 'Dhaka', investorType: 'small_micro', minAmount: '1.00', maxAmount: '2.00', industries: [catalogs.industry[0].code], stage: catalogs.business_stage[0].code };
     await request('/auth/register', {
-      email, password, roles: ['founder'],
+      email, password, roles: [startingRole],
       consents: documents.map(({ documentCode, version }) => ({ documentCode, version })),
-      details: { name: 'QA Founder', phone: '+12025550110', location: 'Dhaka',
-        occupation: 'Packaging engineer', industry: catalogs.industry[0].code, experience: 'Reusable packaging design.' },
+      details: firstDetails,
     }, 'POST');
-    console.log('Phase 04.11 browser QA: synthetic Founder registered.');
+    console.log('Browser QA: first synthetic participant registered.');
     const { accessToken } = await request('/auth/login', { email, password }, 'POST');
-    console.log('Phase 04.11 browser QA: synthetic Founder signed in.');
-    await request('/me/profile', { bio: 'Synthetic account for Business QA.' }, 'PATCH', accessToken);
-    console.log('Phase 04.11 browser QA: Founder profile saved.');
+    console.log('Browser QA: first synthetic participant signed in.');
+    await request('/me/profile', phase === '051' ? { bio: 'Synthetic Investor profile for isolated Discovery QA.', involvementLevel: 'Legacy free-text involvement', involvementPreference: 'flexible' } : { bio: 'Synthetic account for Business QA.' }, 'PATCH', accessToken);
+    const qaAccounts = [{ role: startingRole, email, password, accessToken }];
+    if (phase === '051') {
+      await request('/me/roles', { roleCode: 'professional' }, 'POST', accessToken);
+      await request('/me/active-role', { roleCode: 'professional' }, 'PUT', accessToken);
+      await request('/me/profile', { bio: 'Synthetic Skilled Professional profile for isolated Discovery QA.', professionalExperienceLevel: 'experienced', availabilityCommitment: 'flexible', availabilityHoursPerWeek: 0, experiences: [{ roleTitle: 'Product engineer', organisation: 'Synthetic Labs', durationMonths: 24, industryCode: catalogs.industry[0].code }] }, 'PATCH', accessToken);
+      await request('/me/active-role', { roleCode: 'investor' }, 'PUT', accessToken);
+    }
     if (phase === '046') {
       const business = await request('/me/businesses', { businessName: 'Readiness UI Review', industry: catalogs.industry[0].code, fundingTargetBdt: '0.00' },
         'POST', accessToken, { 'Idempotency-Key': randomUUID() });
@@ -519,7 +593,7 @@ async function main() {
     const contains = (value) => wait(() => evalJS(`document.body.innerText.includes(${JSON.stringify(value)})`), value);
     let chooserNode;
     const click = (value) => wait(() => evalJS(`(() => {
-      const target = [...document.querySelectorAll('button,[role=button],[role=tab],[role=radio]')]
+      const target = [...document.querySelectorAll('button,[role=button],[role=tab],[role=radio],[role=checkbox]')]
         .find(el => el.getClientRects().length && (el.textContent.includes(${JSON.stringify(value)})
           || el.getAttribute('aria-label') === ${JSON.stringify(value)}));
       if (!target) return false;
@@ -546,18 +620,119 @@ async function main() {
       await dimensions(390, 900);
       console.log('Captured', name, 'at 360, 390 and 430 px');
     }
-    async function signIn() {
+    async function signIn(signInEmail = email, signInPassword = password) {
     if (phase !== '045' && phase !== '046') await rpc('Page.navigate', { url: origin + '/login' });
       await wait(() => evalJS("document.querySelectorAll('input').length === 2"), 'sign-in fields');
-      for (const [index, value] of [email, password].entries()) {
+      for (const [index, value] of [signInEmail, signInPassword].entries()) {
         await evalJS(`document.querySelectorAll('input')[${index}].focus()`);
         await rpc('Input.insertText', { text: value });
       }
       await click('Sign in');
-      await contains('Business overview');
+      await contains(phase === '051' ? 'Discover' : 'Business overview');
     }
     await dimensions(390, 900);
     await signIn();
+    if (phase === '051') {
+      const [viewer] = await qaConnection.execute('SELECT id FROM accounts WHERE email=?', [email]);
+      const [[serverVersion]] = await qaConnection.query('SELECT VERSION() AS version');
+      const { parseQuery, searchConditions } = require(path.join(apiRoot, 'src/modules/discovery/businesses'));
+      const queryScenarios = [
+        ['search', '?q=Circular&limit=20'],
+        ['multi-facet-filter', `?industry=${encodeURIComponent(catalogs.industry[0].code)}&stage=${encodeURIComponent(catalogs.business_stage[0].code)}&location=Dhaka&limit=20`],
+      ];
+      const timings = {}; const eligibleCounts = {};
+      for (const size of [100, 500, 1050]) {
+        await qaConnection.execute("UPDATE businesses SET status=IF(id<=?,'published','unpublished') WHERE id BETWEEN 1 AND 1050", [size]);
+        await qaConnection.query('ANALYZE TABLE businesses,business_submissions');
+        eligibleCounts[size] = size;
+        for (const [label, suffix] of queryScenarios) {
+          const samples = [];
+          for (let index = 0; index < 40; index++) {
+            const startTime = performance.now();
+            const response = await fetch(origin + '/api/v1/discovery/businesses' + suffix, { headers: { Authorization: 'Bearer ' + accessToken } });
+            if (!response.ok) throw new Error(`Performance sample ${label} returned HTTP ${response.status}`);
+            await response.json(); if (index >= 5) samples.push(performance.now() - startTime);
+          }
+          samples.sort((a,b)=>a-b);
+          timings[`${label}_${size}`] = { eligibleRows: size, samples: samples.length, medianMs: Number(samples[Math.floor(samples.length * .5)].toFixed(2)), p95Ms: Number(samples[Math.floor(samples.length * .95)].toFixed(2)), minMs: Number(samples[0].toFixed(2)), maxMs: Number(samples.at(-1).toFixed(2)) };
+        }
+        const paginationStart = await (await fetch(origin + '/api/v1/discovery/businesses?sort=name&limit=20', { headers: { Authorization: 'Bearer ' + accessToken } })).json();
+        const pageSamples = [];
+        for (let index = 0; index < 35; index++) {
+          const cursor = encodeURIComponent(paginationStart.page.nextCursor);
+          const startTime = performance.now(); const response = await fetch(origin + `/api/v1/discovery/businesses?sort=name&limit=20&cursor=${cursor}`, { headers: { Authorization: 'Bearer ' + accessToken } });
+          if (!response.ok) throw new Error('Pagination benchmark request failed'); await response.json(); if (index >= 5) pageSamples.push(performance.now() - startTime);
+        }
+        pageSamples.sort((a,b)=>a-b); timings[`cursorPagination_${size}`] = { eligibleRows: size, samples: pageSamples.length, medianMs: Number(pageSamples[Math.floor(pageSamples.length*.5)].toFixed(2)), p95Ms: Number(pageSamples[Math.floor(pageSamples.length*.95)].toFixed(2)) };
+      }
+      await qaConnection.execute("UPDATE businesses SET status='published' WHERE id BETWEEN 1 AND 1050");
+      await qaConnection.query('ANALYZE TABLE businesses,business_submissions');
+      const filtered = parseQuery({ q: 'circular', industry: catalogs.industry[0].code, stage: catalogs.business_stage[0].code, location: 'Dhaka', limit: '20' });
+      const { clauses, params } = searchConditions(filtered, viewer[0].id);
+      const from = `FROM businesses b JOIN account_roles owner_role ON owner_role.id=b.owner_account_role_id JOIN accounts owner ON owner.id=owner_role.account_id JOIN business_submissions s ON s.business_id=b.id`;
+      const [pagePlan] = await qaConnection.execute(`EXPLAIN SELECT b.public_id ${from} WHERE ${clauses.join(' AND ')} ORDER BY s.created_at DESC,b.public_id ASC LIMIT ?`, [...params, 21]);
+      const [countPlan] = await qaConnection.execute(`EXPLAIN SELECT COUNT(*) ${from} WHERE ${clauses.join(' AND ')}`, params);
+      const [businessIndexes] = await qaConnection.query('SHOW INDEX FROM businesses');
+      const [submissionIndexes] = await qaConnection.query('SHOW INDEX FROM business_submissions');
+      const [eligible] = await qaConnection.execute("SELECT COUNT(*) AS count FROM businesses WHERE status='published'");
+      const performanceEvidence = { engine: serverVersion.version, host: 'Local XAMPP MariaDB loopback; isolated random QA schema', eligibleCounts, lifecycleExcludedFixtures: 5, phaseFixtureTotal: 1055, scaleDatasetMethod: 'Rows above the sampled scale were temporarily given valid unpublished status in this isolated QA schema, then restored to published after each scaling series.', queryCountPerListRequest: 'Five observed application reads: session principal, held roles, active role, result page, total count; excluding connection setup.', timings, memoryRssBeforeMb: Math.round(process.memoryUsage().rss/1048576), pageExecutionPlan: pagePlan, countExecutionPlan: countPlan, businessIndexes, submissionIndexes };
+      await fs.writeFile(path.join(output, 'performance-and-query-plans.json'), JSON.stringify(performanceEvidence, null, 2));
+      const scenarios = [];
+      const audit = [];
+      const fill = async (label, value) => {
+        await wait(() => evalJS(`(() => {const el=[...document.querySelectorAll('input,textarea')].find(x=>x.getClientRects().length&&(x.getAttribute('aria-label')===${JSON.stringify(label)}||x.getAttribute('placeholder')===${JSON.stringify(label)}));if(!el)return false;el.focus();return true})()`), 'field ' + label);
+        await rpc('Input.insertText', { text: value });
+      };
+      const clearAndFill = async (label, value) => {
+        await wait(() => evalJS(`(() => {const el=[...document.querySelectorAll('input,textarea')].find(x=>x.getClientRects().length&&(x.getAttribute('aria-label')===${JSON.stringify(label)}||x.getAttribute('placeholder')===${JSON.stringify(label)}));if(!el)return false;el.focus();el.select();return true})()`), 'field ' + label);
+        await rpc('Input.insertText', { text: value });
+      };
+      const screenAudit = async (name) => {
+        for (const width of [360,390,430]) {
+          await dimensions(width, 900);
+          audit.push({ scenario: name, viewport: await evalJS('({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.body.scrollHeight})'), unnamedControls: await evalJS(`[...document.querySelectorAll('button,input,textarea,[role=button],[role=tab],[role=radio],[role=checkbox]')].filter(el=>el.getClientRects().length&&!el.getAttribute('aria-label')&&!el.getAttribute('aria-labelledby')&&!el.labels?.length&&!el.textContent.trim()&&!el.getAttribute('placeholder')&&!el.getAttribute('title')).length`), smallTargets: await evalJS(`[...document.querySelectorAll('button,[role=button],[role=tab],[role=radio],[role=checkbox]')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<24||r.height<24)}).length`) });
+        }
+        await dimensions(390,900);
+      };
+      const record = async (name) => { await captures(name); scenarios.push({ scenario: name, widths: [360,390,430], files: [360,390,430].map((width) => `${name}-${width}.png`) }); await screenAudit(name); };
+      async function discoverWorkflow(roleName) {
+        await click('Dashboard'); await contains('Discover'); await click('Discover'); await contains('Discover businesses');
+        await record(`${roleName}-discovery-list`);
+        await fill('Search businesses', 'Venture 00'); await clickReady('Search'); await contains('published businesses'); await record(`${roleName}-keyword-search`);
+        await click('Filters'); await contains('Business filters'); await record(`${roleName}-filter-sheet`);
+        const industryLabel = catalogs.industry[0].label; const stageLabel = catalogs.business_stage[0].label;
+        await click(industryLabel); await click(stageLabel); await fill('Filter by location', 'Dhaka');
+        await clickReady('Show businesses'); await contains('industry:'); await contains('stage:'); await record(`${roleName}-multiple-filters`);
+        await click('Sort: Recently submitted'); await contains('Business name');
+        await record(`${roleName}-sorting`);
+        await wait(() => evalJS(`(() => { const label=[...document.querySelectorAll('*')].find(el=>el.getClientRects().length&&el.children.length===0&&el.textContent.trim()==='Load more');if(!label)return false;const button=label.closest('button,[role=button]')||label.parentElement;if(!button)return false;button.scrollIntoView();button.click();return true})()`), 'load more page');
+        await delay(600); await record(`${roleName}-pagination`);
+        await wait(() => evalJS(`(() => { const link=[...document.querySelectorAll('[role=link],button')].find(el=>el.getClientRects().length&&el.textContent.includes('View profile'));if(!link)return false;link.click();return true})()`), 'open business teaser');
+        await contains('STAGE 1 DISCLOSURE'); await record(`${roleName}-business-detail`);
+        await click('Back to Discovery'); await contains('industry:'); await contains('stage:'); await record(`${roleName}-back-preserved-filters`);
+        await clearAndFill('Search businesses', 'zz-no-published-business-can-match-qa'); await clickReady('Search'); await contains('No published businesses found'); await record(`${roleName}-empty-state`);
+        await clearAndFill('Search businesses', 'Venture'); await evalJS('window.discoveryFail = true'); await clickReady('Search'); await contains('Synthetic QA network interruption'); await record(`${roleName}-network-error`);
+        await click('Retry'); await contains('published businesses'); await record(`${roleName}-retry`);
+      }
+      await discoverWorkflow('investor');
+      await evalJS('window.delayDiscovery = true; window.discoveryDelayStarted = false');
+      await clearAndFill('Search businesses', 'stale role response fixture'); await clickReady('Search');
+      await wait(() => evalJS('window.discoveryDelayStarted === true'), 'delayed Discovery response before role switch');
+      await click('Profile'); await contains('Investment preferences'); await click('Edit investment preferences'); await contains('Preferred involvement'); await contains('Flexible'); await record('investor-profile-alignment');
+      await click('Back'); await contains('Investment preferences'); await click('Manage roles'); await contains('Currently active'); await click('Switch'); await contains('Now active'); await click('Dashboard'); await contains('Discover');
+      await evalJS('window.discoveryDelayStarted = false'); await click('Discover'); await contains('Discover businesses');
+      await wait(() => evalJS('window.discoveryDelayStarted === true'), 'reauthorized Discovery response after role switch');
+      if (await evalJS("document.body.innerText.includes('Synthetic Venture')")) throw new Error('Stale Investor results remained visible after switching active role.');
+      await evalJS('window.delayDiscovery = false'); await contains('published businesses');
+      await discoverWorkflow('professional');
+      await click('Profile'); await contains('Professional skills'); await click('Edit professional details'); await contains('Availability commitment'); await contains('Professional experience'); await contains('Skill proficiency level'); await record('professional-profile-alignment');
+      await fs.writeFile(path.join(output, 'screenshot-index.json'), JSON.stringify({ artifact: 'phase051', testDatabase: 'isolated synthetic MariaDB schema', viewportWidths: [360,390,430], scenarios, accessibilityAudit: audit }, null, 2));
+      await fs.writeFile(path.join(output, 'manifest.json'), JSON.stringify({ artifact: 'phase051', platform: 'Microsoft Edge isolated local API browser QA', exportMetadataSha256: createHash('sha256').update(await fs.readFile(path.join(root, 'metadata.json'))).digest('hex'), screenshots: scenarios }, null, 2));
+      performanceEvidence.memoryRssAfterMb = Math.round(process.memoryUsage().rss/1048576);
+      await fs.writeFile(path.join(output, 'performance-and-query-plans.json'), JSON.stringify(performanceEvidence, null, 2));
+      console.log('Phase 05.1 Discovery and profile alignment browser evidence captured at 360, 390 and 430 px.');
+      return;
+    }
     await contains('Start your first Business');
     await captures('home-empty');
     if (mediaRun) {
@@ -978,6 +1153,11 @@ async function main() {
     server.closeAllConnections();
     if (server.listening) await new Promise((resolve) => server.close(resolve));
     await pool.end();
+    if (qaConnection) {
+      await qaConnection.changeUser({ database: 'mysql' });
+      await qaConnection.query('DROP DATABASE IF EXISTS ??', [qaDatabase]);
+      await qaConnection.end();
+    }
   }
 }
 

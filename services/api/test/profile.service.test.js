@@ -128,7 +128,7 @@ class MemoryProfileRepository {
     assert.equal(role, this.role);
     if (Object.hasOwn(input, 'displayName')) this.row.displayName = input.displayName;
     this.row.profile ??= {};
-    const map = { investorType: 'investor_type', availableAmount: 'available_amount', minAmount: 'min_amount', maxAmount: 'max_amount', locationPreference: 'location_preference', involvementLevel: 'involvement_level', availabilityHoursPerWeek: 'availability_hours_per_week', availableFrom: 'available_from', compensationType: 'compensation_type', compensationMin: 'compensation_min', compensationMax: 'compensation_max', equityPct: 'equity_pct' };
+    const map = { investorType: 'investor_type', availableAmount: 'available_amount', minAmount: 'min_amount', maxAmount: 'max_amount', locationPreference: 'location_preference', involvementLevel: 'involvement_level', involvementPreference: 'involvement_preference', availabilityHoursPerWeek: 'availability_hours_per_week', availabilityCommitment: 'availability_commitment', professionalExperienceLevel: 'professional_experience_level', availableFrom: 'available_from', compensationType: 'compensation_type', compensationMin: 'compensation_min', compensationMax: 'compensation_max', equityPct: 'equity_pct' };
     if (Object.hasOwn(input, 'bio')) this.row.profile.bio = input.bio;
     Object.entries(map).forEach(([source, target]) => { if (Object.hasOwn(input, source)) this.row.profile[target] = input[source]; });
     if (input.experiences) this.row.experiences = input.experiences.map((item) => ({ role_title: item.roleTitle, organisation: item.organisation ?? null, duration_months: item.durationMonths ?? null, industry_code: item.industryCode ?? null }));
@@ -153,6 +153,9 @@ test('investor validates non-negative BDT range and rejects unknown fields', asy
   await assert.rejects(service.update(10, { admin: true }), (error) => error.fields[0].field === 'admin');
   const result = await service.update(10, { investorType: 'small_micro', minAmount: '100.00', maxAmount: '200.00' });
   assert.equal(result.profileFields.investorType, 'small_micro');
+  const aligned = await service.update(10, { involvementPreference: 'flexible', involvementLevel: 'existing free text' });
+  assert.equal(aligned.profileFields.involvementPreference, 'flexible');
+  assert.equal(aligned.profileFields.involvementLevel, 'existing free text');
 });
 
 test('professional validates hours, equity and structured experiences', async () => {
@@ -163,6 +166,9 @@ test('professional validates hours, equity and structured experiences', async ()
   await assert.rejects(service.update(10, { availabilityHoursPerWeek: 169, equityPct: '101' }), (error) => error.code === 'VALIDATION_FAILED');
   const result = await service.update(10, { availabilityHoursPerWeek: 20, compensationType: 'hybrid', equityPct: '2.50', experiences: [{ roleTitle: 'Engineer', organisation: 'Demo', durationMonths: 18 }] });
   assert.equal(result.profileFields.availabilityHoursPerWeek, 20);
+  const aligned = await service.update(10, { availabilityCommitment: 'flexible', professionalExperienceLevel: 'experienced' });
+  assert.equal(aligned.profileFields.availabilityCommitment, 'flexible');
+  assert.equal(aligned.profileFields.professionalExperienceLevel, 'experienced');
   assert.equal(result.profileFields.experiences.length, 1);
 });
 

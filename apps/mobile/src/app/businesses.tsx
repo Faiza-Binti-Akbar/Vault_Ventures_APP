@@ -365,6 +365,7 @@ function BusinessScreen({ mode, id, editStep }: { mode?: string; id?: string; ed
         </View>
         <BusinessFilesPanel key={record.id} businessId={record.id} businessName={record.businessName} businessStatus={record.status} onRevision={updateFileRevision} />
         <BusinessLifecycle id={record.id} onBusiness={acceptBusiness}/>
+          <Button label="Matching consent and eligibility" variant="secondary" onPress={() => router.push({ pathname: '/matches', params: { businessId: record.id } })} />
         <DemandSummary record={record}/>
         <InvestmentSummary record={record}/>
         <BusinessAnalysisSources businessId={record.id}/>

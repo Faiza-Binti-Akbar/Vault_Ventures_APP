@@ -644,7 +644,7 @@ Full evidence and audit section references are in Appendix B (AUD-D01 … AUD-D1
 | PRO-006 | A **profile-completeness** indicator shall appear on the own-profile view and the dashboard greeting strip; <20% shows an onboarding checklist instead of the metric row. | Must | UNV | R1 | P2; UXP §6.1 |
 | PRO-007 | Own profile is editable per section; another user's profile is **read-only**, shows **locked-section placeholders** rather than omitting gated sections, and exposes role-appropriate actions only when backing features exist. | Must | UNV | R1 | UXP §6.2; P2; P4 |
 | PRO-008 | Verified users shall show an **identity-verification indicator that states the tier**; **Tier 0 shows no verification indicator.** (How the indicator looks is a design decision; the legacy gold-shield reference is nonbinding — Appendix M.) | Must | UNV | R1 | UXP §9; P2 |
-| PRO-009 | **Reverse Investment Discovery** option ("Publish my preferences so founders can approach me") with a preview of how founders will see the investor's published preferences. | Should | UNV | R3 | MPS §5.2, §25.2; UXP §7.3 |
+| PRO-009 | **Reverse Investment Discovery** option ("Publish my preferences so founders can approach me") with a preview of how founders will see the investor's published preferences. | Should | UNV | R3; Phase 05.3 scoped inclusion approved by DEC-018 (2026-12-14) | MPS §5.2, §25.2; UXP §7.3 |
 | PRO-010 | A reputation summary appears on the profile only when Reputation exists; otherwise the section is omitted rather than implying function. | Should | PAR | R1 | P2; P8; AUD §4; v2.1 regrade (F-03): audit observes the domain; the rule-level behaviour in this row is not evidenced by AUD |
 | PRO-010-E | Founder and Skilled Professional may add, edit, remove and reorder owner-only experience and professional portfolio entries. Experience supports organisation, industry, dates, current status and description while retaining historical month durations. Projects require title and contribution and optionally include year, description, catalog skills and an HTTP/HTTPS link. | Must | Approved Participant mobile | Phase 02 | Step 02.6 owner approval in Decision Register Rev 6 |
 
@@ -685,6 +685,8 @@ Full evidence and audit section references are in Appendix B (AUD-D01 … AUD-D1
 | ID | Requirement | Pri. | Status | Rel. | Source |
 |---|---|---|---|---|---|
 | DSC-001 | Three role-scoped discovery experiences: **Discover Startups** (Investor), **Discover Startups** (Professional), **Discover Investors / Professionals** (Founder). One reusable pattern. | Must | UNV | R1 | MPS §25.1; UXP §6.3; P4; AUD §2 (shared Discovery page) |
+
+**Phase 05.1 scoped delivery note (owner-approved 2026-12-14):** Implement the published Business list/detail journey for Investor and Professional only, against `business-teaser-v1`. Founder counterparty discovery remains deferred to its approved later scope. Professional matching-readiness experience and availability preferences and Investor involvement preference are nullable private profile inputs; they do not authorize scoring or disclosure. Investor type remains unmapped to Business modes while G-09 / DEC-006 is PENDING.
 | DSC-002 | Search is **deterministic, keyword-based, case-insensitive, substring** over existing structured fields; empty query returns the full paginated, filtered set; no fuzzy/semantic/NLP matching. | Must | UNV | R1 | P4; MPS §8 |
 | DSC-003 | Filters are limited to facets backed by real fields (UXP target facets listed in V1; facets lacking a backing field are **reported as gaps, not invented**). | Must | UNV | R1 | UXP §6.3; P4 Amb.1 |
 | DSC-004 | The **investment-type filter and indication** (Micro / Large-Standard / Both) are required by UXP but excluded in P4 and have no confirmed Business-level field. | Must | UNV | PA | UXP §6.3; P4 Amb.7; DEC-006 |
@@ -697,7 +699,7 @@ Full evidence and audit section references are in Appendix B (AUD-D01 … AUD-D1
 | DSC-011 | Only **published** Businesses appear; drafts and non-public fields never appear. All discovery requires authentication. | Must | UNV | R1 | P4 |
 | DSC-012 | A verification-tier **filter** is not defined (indication display only). | — | UNV | PA | P4 Amb.4 |
 | DSC-013 | **Global top-bar search** across entity types: mentioned in UXP §3, not delivered by P4; scope **TBD** (DEC-019). | Should | UNV | PA | UXP §3; P4 Amb.5 |
-| DSC-014 | **Express Interest** itself is a core flow (CON, DIS) and is **not deferred**. Only the **result-entry shortcut** for Express Interest and **Save/bookmark** (Saved Opportunities, Should-Have; no backing entity) are deferred. *(Clarified, review finding R-24.)* | Should | UNV | R2 | MPS §25.2; P4; DEC-018 |
+| DSC-014 | **Express Interest** itself is a core flow (CON, DIS) and is **not deferred**. Only the result-entry shortcut is deferred. Saved Opportunities had no backing entity in this baseline; genuine role-owned bookmarks are approved for Phase 05.3 by the scoped DEC-018 owner decision (2026-12-14). | Should | UNV | R2; Phase 05.3 scoped inclusion approved by DEC-018 | MPS §25.2; P4; DEC-018 |
 | DSC-015 | **Saved searches / alerts** (Premium / Should-Have). | Should | UNV | R3 | MPS §18, §25.2 |
 
 
@@ -3132,3 +3134,15 @@ All 12 BR cards and all 13 MSG cards remain PENDING. Traceability expresses depe
 
 
 *— End of document —*
+
+## Phase 05.3 scoped Participant approval addendum — 2026-12-14
+
+The owner approved Saved Opportunities (`DSC-014` / `DB-E065`) and Investor Reverse Discovery (`PRO-009`) for Phase 05.3 only. `PRO-009` remains opt-in and includes a preview. Other Should-Have scope, saved searches/alerts (`DSC-015` / `DB-E066`), profile-view/portfolio metrics (`DEC-040`), Admin, Deal Manager, Phase 05.4 and Phase 06 remain outside this approval. This scoped release authorization overrides the proposed R2/R3 timing for these two Participant capabilities only; it does not allocate all Should-Haves.
+
+Investor and Skilled Professional profile discovery uses two independent, explicit, server-persisted purposes: `general_discovery` controls authorized Founder browsing and profile details; `match_candidate` separately controls inclusion in Founder-ranked recommendations. General discovery consent alone permits browse/detail only. Both purposes are required for candidate ranking. Existing `profile_investor` / `profile_professional` consent remains unchanged and controls receiving that role's own Business recommendations. New-purpose defaults are OFF; existing grants are preserved.
+
+Approved public field allowlist: Investor `displayName`, `headline`, `bio`, and explicitly opted-in industry tags; Skilled Professional `displayName`, `headline`, `bio`, skill catalogue labels, and explicitly declared industry codes. These fields alone may appear in lists/details or be searched/filtered. Restricted fields include legal/account identity, contacts, verification, financial and investment terms, risk/stage/involvement preferences, skill proficiency, experience history/employers/dates, projects/links, availability hours/dates, compensation and performance/portfolio data. Match candidate consent authorizes only DEC-015 calculation inputs and its existing privacy-safe explanation, not raw-field disclosure.
+
+Founder discovery requires an active Founder account/role and a selected owned Business with genuine Admin approval, explicit Founder publication and current lifecycle eligibility. No new Tier-1 requirement is added. General browsing and ranked matching remain separate; ranked matching also requires that Business's existing purpose-specific matching consent and candidate `match_candidate` consent. Production remains fail-closed pending genuine Admin integration.
+
+Bookmarks are private to the active account role. Founder counterparty bookmarks require an eligible selected Business; the same counterparty can be saved separately for another owned Business. Investor and Professional Business bookmarks are role-wide. Duplicate saves are idempotent. If a target becomes undiscoverable, the saved row remains but responses reveal only an opaque unavailable item; the owner can remove it without target eligibility. Bookmark state grants no profile, contact, messaging, investment or lifecycle access. `DEC-018` remains pending for other Should-Have scope.

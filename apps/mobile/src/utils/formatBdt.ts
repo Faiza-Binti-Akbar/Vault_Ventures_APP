@@ -7,5 +7,5 @@ export function formatBdt(value?: string | null, fixedPrecision = false) {
     ? `${prefix.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${whole.slice(-3)}`
     : whole;
   const decimals = fixedPrecision ? (fraction ?? '').padEnd(2, '0') : fraction?.replace(/0+$/, '');
-  return `৳${grouped}${decimals ? `.${decimals}` : ''}`;
+  return `BDT ${grouped}${decimals ? `.${decimals}` : ''}`;
 }

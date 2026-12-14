@@ -30,7 +30,10 @@ export type ProfileFields = {
   maxAmount?: string | null;
   locationPreference?: string | null;
   involvementLevel?: string | null;
+  involvementPreference?: 'passive' | 'advisory' | 'hands_on' | 'flexible' | null;
   availabilityHoursPerWeek?: number | null;
+  availabilityCommitment?: 'part_time' | 'full_time' | 'flexible' | null;
+  professionalExperienceLevel?: 'entry' | 'experienced' | 'expert' | null;
   availableFrom?: string | null;
   compensationType?: 'salary' | 'equity' | 'hybrid' | null;
   compensationMin?: string | null;

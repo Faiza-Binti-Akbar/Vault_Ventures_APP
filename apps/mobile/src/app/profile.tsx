@@ -18,7 +18,7 @@ const roleSummary = {
   professional: 'Share your skills, availability and work.',
 };
 const readable = (code: string) => code.split('_').map((part) => part.length <= 3 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1)).join(' ');
-const money = (value?: string | null) => value ? `৳${Number(value).toLocaleString('en-BD', { maximumFractionDigits: 2 })}` : 'Not set';
+const money = (value?: string | null) => value ? `BDT ${Number(value).toLocaleString('en-BD', { maximumFractionDigits: 2 })}` : 'Not set';
 
 function Action({ label, primary, expanded, disabled, onPress }: { label: string; primary?: boolean; expanded?: boolean; disabled?: boolean; onPress(): void }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, primary && styles.primaryAction, disabled && styles.pressed, pressed && styles.pressed]}>
@@ -181,6 +181,8 @@ export default function ProfileScreen() {
       <View style={styles.actions}>
         <Action label="Edit profile" primary disabled={changingRole} onPress={() => router.push('/edit-profile')} />
         <Action label={showRoles ? 'Hide roles' : 'Manage roles'} expanded={showRoles} disabled={changingRole} onPress={() => setShowRoles((value) => !value)} />
+        {profile.roleCode !== 'founder' ? <Action label="Profile discoverability & privacy" disabled={changingRole} onPress={() => router.push('/discoverability')} /> : null}
+        <Action label="Saved opportunities" disabled={changingRole} onPress={() => router.push('/saved-items')} />
       </View>
 
       {showRoles ? <Section title="Roles">
@@ -196,7 +198,7 @@ export default function ProfileScreen() {
         {roles && !canManage ? <Text style={styles.muted}>Role switching and enrolment are not available right now.</Text> : null}
         {canManage && roles && !enrollmentChoice ? participantRoles.filter((role) => !roles.includes(role)).map((role) => (
           <Pressable key={role} accessibilityRole="button" disabled={changingRole} onPress={() => setEnrollmentChoice(role)} style={styles.addRole}>
-            <Text style={styles.addRoleText}>＋ Add {roleLabel(role)}</Text>
+            <Text style={styles.addRoleText}>Add {roleLabel(role)}</Text>
             <Text style={styles.muted}>{roleSummary[role]}</Text>
           </Pressable>
         )) : null}
@@ -270,7 +272,7 @@ export default function ProfileScreen() {
         </> : null}
       </Section> : <Section title="Profile completion"><Text style={styles.muted}>Profile completion is currently unavailable.</Text></Section>}
       <Section title="Profile privacy">
-        <Text style={styles.muted}>Only you can view this profile in the participant app, including your contact details, experience and projects.</Text>
+        <Text style={styles.muted}>Your profile is private by default. Investors and Skilled Professionals can separately opt in to an approved public preview and to matching candidacy. Sensitive fields remain private.</Text>
       </Section>
 
       {profile.roleCode === 'investor' ? <Section title="Investment preferences">

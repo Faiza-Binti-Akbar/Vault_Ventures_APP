@@ -92,7 +92,7 @@ Participant: Founder, Investor or Skilled Professional account. Admin: internall
 | DBC-02 | Negotiation term fields are undecided (CONF-06, DEC-006). | terms_payload JSON on negotiation_entries (DB-E042). |
 | DBC-03 | Mandatory Admin approval before publishing is undecided (DEC-031, ADC-12). | Status is a free-valued column; approve/reject values and DB-E026 actions are CONDITIONAL. |
 | DBC-04 | Escalation meaning is UNKNOWN (AD-DEC-01). | DB-E068 is CONDITIONAL, polymorphic target without FK. |
-| DBC-05 | Saved opportunities have no defined entity or calculation (DEC-018, DEC-040). | DB-E065 and DB-E066 are R3 CONDITIONAL. |
+| DBC-05 | Saved-item persistence is approved only for Phase 05.3 under the scoped DEC-018 owner decision; portfolio and average-score calculations remain undefined under DEC-040. | DB-E065 is scoped Phase 05.3; DB-E066 remains conditional/pending. |
 | DBC-06 | JWT session storage is undecided (G-03, G-05, OD-08, OD-11). | DB-E005 CONDITIONAL; alternatives in Section 5.4. |
 | DBC-07 | Active-role persistence undecided (G-06). | No active-role column in base design. |
 | DBC-08 | Backend Spec says one report flow per report; duplicate flags are an edge case. | Unique key proposed; marked PENDING. |
@@ -376,11 +376,15 @@ Step 02.6 adds nullable experience details to the existing role tables without b
 |---|---|---|---|---|---|---|
 | founder_profiles | account_role_id; bio TEXT? | TS | account_role_id -> account_roles.id | account_role_id | S2 | RET-B |
 | founder_experiences | founder_profile_id; role_title VARCHAR(120); duration_months SMALLINT UNSIGNED?; industry_entry_id BIGINT UNSIGNED?; sort_order SMALLINT =0 | TS | founder_profile_id -> founder_profiles.id; industry_entry_id -> reference_list_entries.id | none | S2 | RET-B |
-| investor_profiles | account_role_id; investor_type VARCHAR(20); bio TEXT?; available_amount MONEY?; min_amount MONEY?; max_amount MONEY?; risk_level_entry_id?; stage_preference_entry_id?; location_preference VARCHAR(160)?; involvement_level VARCHAR(40)? | TS | account_role_id -> account_roles.id; risk_level_entry_id and stage_preference_entry_id -> reference_list_entries.id | account_role_id | S2 | RET-B |
+| investor_profiles | account_role_id; investor_type VARCHAR(20); bio TEXT?; available_amount MONEY?; min_amount MONEY?; max_amount MONEY?; risk_level_entry_id?; stage_preference_entry_id?; location_preference VARCHAR(160)?; involvement_level VARCHAR(40)?; Phase 05.1 `involvement_preference VARCHAR(20)?` (`passive|advisory|hands_on|flexible`) | TS | account_role_id -> account_roles.id; risk_level_entry_id and stage_preference_entry_id -> reference_list_entries.id | account_role_id | S2 | RET-B |
 | investor_preference_industries | investor_profile_id; industry_entry_id | composite PK | investor_profile_id -> investor_profiles.id; industry_entry_id -> reference_list_entries.id | composite PK | S1 | RET-B |
-| professional_profiles | account_role_id; bio TEXT?; availability_hours_per_week TINYINT UNSIGNED?; available_from DATE?; compensation_type VARCHAR(20)?; compensation_min MONEY?; compensation_max MONEY?; equity_pct PCT? | TS | account_role_id -> account_roles.id | account_role_id | S2 | RET-B |
+| professional_profiles | account_role_id; bio TEXT?; availability_hours_per_week TINYINT UNSIGNED?; available_from DATE?; compensation_type VARCHAR(20)?; compensation_min MONEY?; compensation_max MONEY?; equity_pct PCT?; Phase 05.1 `professional_experience_level VARCHAR(20)?` (`entry|experienced|expert`); `availability_commitment VARCHAR(20)?` (`part_time|full_time|flexible`) | TS | account_role_id -> account_roles.id | account_role_id | S2 | RET-B |
 | professional_skills | professional_profile_id; skill_entry_id; proficiency VARCHAR(20) | composite PK | professional_profile_id -> professional_profiles.id; skill_entry_id -> reference_list_entries.id | composite PK | S1 | RET-B |
 | professional_experiences | professional_profile_id; role_title VARCHAR(120); organisation VARCHAR(160)?; duration_months SMALLINT UNSIGNED?; industry_entry_id? | TS | professional_profile_id -> professional_profiles.id; industry_entry_id -> reference_list_entries.id | none | S2 | RET-B |
+| business_matching_projections (Phase 05.2) | public_id; business_id; submission_id; content_revision; projection_version; snapshot_json; snapshot_sha256; created_at | TS | composite business_id/submission_id -> business_submissions | public_id; business_id/submission_id | S2 | RET-PENDING |
+| participant_matching_consent_events (Phase 05.2) | account_id; account_role_id; role_code; purpose_code; optional Business/submission/content/lifecycle revision; disclosure_version; event_type; created_at | TS | accounts; account_roles; Business/submission where scoped | public_id | S2 | RET-PENDING |
+
+The two Phase 05.2 tables are immutable/append-only via database triggers. `RET-PENDING` records that no general audit-retention or purge policy was approved; no audit-log integration or cleanup job is enabled.
 
 ### 4.3 Verification and protected files (D05, D06) - R1 REQUIRED path
 | ID | Table | Purpose | Source trace | Rel | Status | Blocking |
@@ -523,7 +527,7 @@ Step 02.6 adds nullable experience details to the existing role tables without b
 ### 4.9 Release 3 entities (D09, D22, D24) - never prerequisites of R1 or R2
 | ID | Table | Purpose | Source trace | Rel | Status | Blocking |
 |---|---|---|---|---|---|---|
-| DB-E065 | saved_opportunities | Saved Businesses (Should-Have) | BE-DSC, DSC-014 | R3 | CONDITIONAL | DEC-018, DEC-040 |
+| DB-E065 | participant_bookmarks | Saved Businesses and scoped Founder counterparties | BE-DSC, DSC-014, PRO-007 | Phase 05.3 scoped inclusion | APPROVED (Phase 05.3 only) | DEC-018 (scoped owner approval 2026-12-14) |
 | DB-E066 | saved_searches | Saved searches and alerts | BE-DSC-009 | R3 | CONDITIONAL | DEC-018 |
 | DB-E067 | reports_disputes | Generic reports and disputes | BE-ADM-007, AD-MOD-13 | R3 | CONDITIONAL | DEC-014, G-07 |
 | DB-E068 | admin_escalations | Escalation records | BE-ADM-005, AD-BIZ-013 | R3 | CONDITIONAL | AD-DEC-01 |
@@ -531,7 +535,7 @@ Step 02.6 adds nullable experience details to the existing role tables without b
 
 | Table | Columns | Std | FKs | Unique | Class | Ret |
 |---|---|---|---|---|---|---|
-| saved_opportunities | account_role_id; business_id | CT | account_role_id -> account_roles.id; business_id -> businesses.id | (account_role_id, business_id) | S1 | RET-B |
+| participant_bookmarks (Phase 05.3) | owner_account_id; owner_account_role_id; owner_role_code; target_type; target_business_id or target_account_role_id; founder_business_id (Founder targets only); created_at | CT | owner account/role; Business and target role FKs; no cascade delete | unique role-owned Business target; unique role/Business/counterparty target | S1 | RET-PENDING |
 | saved_searches | account_role_id; name VARCHAR(80); criteria JSON; alerts_enabled TINYINT(1) =0 | TS | account_role_id -> account_roles.id | none | S1 | RET-B |
 | reports_disputes | category VARCHAR(40); severity VARCHAR(20); status VARCHAR(30); reporter_account_id?; target_type VARCHAR(40); target_ref BIGINT UNSIGNED; resolver_admin_id?; reason TEXT? | TS | reporter_account_id -> accounts.id; resolver_admin_id -> admin_accounts.id | none | S2 | RET-A |
 | admin_escalations | admin_account_id; target_type VARCHAR(40); target_ref BIGINT UNSIGNED; reason TEXT NOT NULL; status VARCHAR(30)? | CT | admin_account_id -> admin_accounts.id | none | S2 | RET-A |
@@ -661,7 +665,9 @@ Discovery reads businesses where status is published and listing_suspended_at is
 ## 8. Matching, applications and deals
 
 ### 8.1 Scoring and matching
-scoring_weight_sets and items hold versioned weights per scope (readiness, match_investor, match_professional). Values are UNKNOWN (DEC-015); no seed values are provided. The documented Match weights in the Backend Specification (25/25/15/15/10/10; 35/20/15/15/10/5) are SOURCED for matching but the Professional weights are "suggested" and Readiness weights are absent; nothing is hardcoded here. readiness_assessments store a snapshot of inputs, weight_set_id and overall score; factor rows store factor score, weak-area flag and incomplete flag (BE-AI-003/005). match_results and match_factor_scores persist overall score, per-factor score and applied weight, which satisfies BE-AI-007 and prevents demo explainability (BE-DSC-007). Persisting match results is PROPOSED (the sources allow "persisted or deterministic"); if results are recomputed on demand instead, DB-E031 and DB-E032 are omitted without affecting other tables (connections.match_result_id is nullable). Scores never feed disclosure or access tables (BE-AI-009): no foreign key or column links scoring tables to disclosure_relationships.
+`DEC-015` approves stateless deterministic Participant match weights and formulas. The engine computes scores at request time; no `match_results` or factor-score persistence is implemented. `readiness_assessments` continues to store its independent snapshot, weight-set reference and overall score; factor rows keep the Readiness evidence defined by BE-AI-003/005. Scores do not create disclosure/access rows and never grant access (BE-AI-009). The legacy generic matching persistence proposal and source weight hypotheses are superseded for Phase 05.2 by the approved DEC-015 stateless policy.
+
+**Phase 05.2 Participant implementation addendum (DEC-015):** stateless deterministic matching is approved; no `match_results` or factor-score persistence is added. Migration `20261214120000_participant_matching_foundation` adds two distinct immutable records: `business_submission_matching_inputs` captures Participant-owned private scoring inputs at submission; `business_matching_projections` is materialized only after validating the exact latest approved submission and a genuine owner-authored `publish` event bound to current content and lifecycle revisions. Both remain separate from `business-teaser-v1`. Append-only `participant_matching_consent_events` stores purpose-, role- and revision-bound grants/withdrawals. Eligibility also rechecks published state, active owner account/role and current Founder and counterparty consents. No Admin-owned publication or suspension columns are added and this migration adds no publication route. Update/delete triggers reject mutation of both input/projection records and consent events. Matching scores are calculated statelessly at request time. Production reads remain disabled pending genuine Admin review/publication/moderation/revocation integration; the explicit fixture gate is restricted to isolated `vault_matching_qa_<12 hex>` schemas under `NODE_ENV=test`. Founder counterparty discovery remains deferred to Phase 05.3.
 
 ### 8.2 Interest, applications, connections
 interests holds one row per (account role, Business). Statuses (PROPOSED): pending, declined, reciprocated. Whether a viewer may re-express interest after decline is PENDING (DEC-017); the unique key means a declined interest row is reused or replaced by an approved rule. applications is a one-to-one extension for Professionals carrying the application status (Applied, Under Review, Interview/Negotiation, Offer, Joined, Declined; assumption BE-INT-004). connections is created when both sides have expressed interest and no decline exists (BE-INT-002); one connection per interest.
@@ -1190,3 +1196,8 @@ Owner approved on 2026-12-09 (Asia/Dhaka), Phase 04.1 only. Private draft owners
 DATABASE-DESIGN-DOC4-0.3-DRAFT-END-MARKER
 
 **END OF DOCUMENT - Database_Design.md**
+
+
+### Phase 05.3 Participant discovery and bookmark addendum (DEC-018 scoped owner approval, 2026-12-14)
+
+Forward-only migration `20261214130000_participant_discovery_bookmarks` adds append-only, purpose-specific Investor/Professional discovery consent and a private `participant_bookmarks` relation. Existing Phase 05.2 consent grants are unchanged. General discovery and match-candidate purposes are distinct; receiving own Business recommendations remains under the existing Phase 05.2 consent purpose. Bookmark uniqueness is scoped by owner role and, for Founder counterparty items, selected Business. Target FKs preserve referential integrity; rows are restricted from cascade deletion. APIs reauthorize target visibility on every read and preserve unavailable bookmark rows without target metadata. No Admin tables/columns or publication operations are added. Production Founder discovery stays fail-closed until genuine Admin approval, publication, moderation and lifecycle integration are available.

@@ -1,6 +1,6 @@
-# Phase 05 — Discovery & AI Matching
+﻿# Phase 05 â€” Discovery & AI Matching
 
-Vault Ventures Mobile App · NOT STARTED
+Vault Ventures Mobile App Â· NOT STARTED
 
 ## 1. Agent Role
 
@@ -26,13 +26,13 @@ Compare the screens below with Expo routes, services, Express route mounts, repo
 
 ## 6. Targeted Legacy Audit
 
-Use the current specifications first. If the following workflow has a missing field or transition, record the exact question and inspect only its historical documents/code if available: Search/filter → authorized page → detail → back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs. Treat findings as historical evidence and record inaccessible sources or contradictions.
+Use the current specifications first. If the following workflow has a missing field or transition, record the exact question and inspect only its historical documents/code if available: Search/filter â†’ authorized page â†’ detail â†’ back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs. Treat findings as historical evidence and record inaccessible sources or contradictions.
 
 ## 7. Detailed Feature Scope
 
-FEAT-011–FEAT-014.
+FEAT-011â€“FEAT-014.
 
-Search/filter → authorized page → detail → back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs.
+Search/filter â†’ authorized page â†’ detail â†’ back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs.
 
 Use the source requirement index below to cover sourced details and to separate approval-dependent variants.
 
@@ -54,9 +54,11 @@ Mobile requirement families or explicit IDs: DSC AI PRO-009. Backend families: B
 
 Reuse published Business and approved profile projections. Require explicit scoring inputs/weights/version and server calculation; persist only if the approved alternative needs it.
 
+**Phase 05.1 scoped owner approval (2026-12-14):** Preserve Professional skill proficiency and actual weekly availability independently from new nullable `professionalExperienceLevel` (`entry | experienced | expert`) and `availabilityCommitment` (`part_time | full_time | flexible`). Preserve Investor free-text `involvementLevel` independently from nullable `involvementPreference` (`passive | advisory | hands_on | flexible`). Null means unknown/unspecified; no hours threshold or automatic inference is authorized. Investor type and Business investment mode stay unmapped while G-09 / DEC-006 is PENDING. These fields are private profile inputs and do not themselves authorize Phase 05.2 scoring formulas or public disclosure.
+
 ## 12. User Workflows
 
-Search/filter → authorized page → detail → back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs.
+Search/filter â†’ authorized page â†’ detail â†’ back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs.
 
 ## 13. Business Rules
 
@@ -76,7 +78,7 @@ Reuse common controls where they fit. For discovery list, filters, result detail
 
 ## 17. Database Entities, Relationships and Migrations
 
-Catalogue references: DB-E027–DB-E032, DB-E065–DB-E066
+Catalogue references: DB-E027â€“DB-E032, DB-E065â€“DB-E066
 
 Reuse published Business and approved profile projections. Require explicit scoring inputs/weights/version and server calculation; persist only if the approved alternative needs it. Review FK cardinality, nullability, uniqueness, referential actions, indexes for access predicates, rollback/recovery readiness and immutable applied checksums.
 
@@ -86,7 +88,7 @@ Implement behavior in the relevant service and repository behind existing Expres
 
 ## 19. API Requirements
 
-Catalogue: API-E-028–API-E-031
+Catalogue: API-E-028â€“API-E-031
 
 Map each screen action to an existing route or an approved contract. Compare role context, request/response projection, error/status, pagination and concurrency with the catalogue and existing runtime. Treat Admin entries as Faiza-owned integration contracts. Missing endpoint/data definitions are gaps, not permission to invent a contract.
 
@@ -116,7 +118,7 @@ Test screen-reader labels, logical focus order, enlarged text, contrast, touch t
 
 ## 26. Integration Requirements
 
-Demonstrate Search/filter → authorized page → detail → back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs. Record actual mobile/API/database round-trip evidence where the phase writes data and test the downstream authorized projection.
+Demonstrate Search/filter â†’ authorized page â†’ detail â†’ back with filters. Compare same inputs for consistent scores; changing filters or actor cannot reveal protected rows, counts or score inputs. Record actual mobile/API/database round-trip evidence where the phase writes data and test the downstream authorized projection.
 
 ## 27. Testing Requirements
 
@@ -172,3 +174,9 @@ Owner reviews this phase on a physical mobile device against the checklist and a
 - `DSC-013`
 - `DSC-014`
 - `DSC-015`
+
+## Phase 05.2 owner-approved execution addendum (2026-12-14)
+
+DEC-015 approves the Investor weights 30/20/15/15/10/10 and Professional weights 40/15/15/15/10/5, deterministic factor formulas, evidence aggregation and grades recorded in the Decision Register. Partial skill evidence is resolved catalogue requirements divided by all declared requirements; unknown candidate skills remain unknown, not mismatches. An overall result requires at least 70% weighted evidence and 100% evidence coverage for Investor industry or Professional skills respectively. Stateless formula version is `participant-match-v1`; unranked candidates remain in a separate stable-ID ordered group.
+
+The owner conditionally approved `PHASE_05_2_MATCHING_PROJECTION_PROPOSAL.md` for Participant implementation, including explicit score/ranking inference disclosure and versioned revocable consent. This does not authorize production disclosures or Admin source changes. Immutable matching inputs remain separate from `business-teaser-v1`; result eligibility requires the current approved submission, explicit Founder publication, exact content/lifecycle revision, active owner, and current purpose-specific Founder and counterparty consent. The only result-emission mode is guarded to isolated synthetic `vault_matching_qa_<12 hex>` schemas under `NODE_ENV=test`; production stays locked pending genuine Admin review/publication/moderation/revocation integration. Founder counterparty discovery remains gated to Phase 05.3. Phase 05.3 has not started.

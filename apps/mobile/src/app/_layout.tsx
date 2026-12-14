@@ -47,6 +47,14 @@ function SessionStack() {
       <Stack.Protected guard={Boolean(account)}>
         <Stack.Screen name="home" />
         <Stack.Screen name="businesses" />
+        <Stack.Screen name="readiness" />
+        <Stack.Screen name="discovery" />
+        <Stack.Screen name="discovery/[businessId]" />
+        <Stack.Screen name="matches" />
+        <Stack.Screen name="matches/[matchId]" />
+        <Stack.Screen name="discoverability" />
+        <Stack.Screen name="saved-items" />
+        <Stack.Screen name="discovery/participants" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="settings" />

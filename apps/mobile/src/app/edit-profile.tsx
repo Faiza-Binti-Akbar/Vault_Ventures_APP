@@ -64,8 +64,9 @@ export default function EditProfileScreen() {
         location: f.location ?? '', investorType: f.investorType ?? '',
         primaryIndustryCode: f.primaryIndustryCode ?? '', relevantExperience: f.relevantExperience ?? '',
         availableAmount: f.availableAmount ?? '', minAmount: f.minAmount ?? '', maxAmount: f.maxAmount ?? '',
-        locationPreference: f.locationPreference ?? '', involvementLevel: f.involvementLevel ?? '',
+        locationPreference: f.locationPreference ?? '', involvementLevel: f.involvementLevel ?? '', involvementPreference: f.involvementPreference ?? '',
         availabilityHoursPerWeek: f.availabilityHoursPerWeek?.toString() ?? '',
+        availabilityCommitment: f.availabilityCommitment ?? '', professionalExperienceLevel: f.professionalExperienceLevel ?? '',
         availableFrom: f.availableFrom ?? '', compensationType: f.compensationType ?? '',
         compensationMin: f.compensationMin ?? '', compensationMax: f.compensationMax ?? '',
         equityPct: f.equityPct ?? '',
@@ -243,8 +244,8 @@ export default function EditProfileScreen() {
       if (industry !== (profile.profileFields.primaryIndustryCode ?? null)) fields.primaryIndustryCode = industry;
       if (background !== (profile.profileFields.relevantExperience ?? null)) fields.relevantExperience = background;
     }
-    if (!activityOnly && profile.roleCode === 'investor') Object.assign(fields, { investorType: nullable(form.investorType), availableAmount: nullable(form.availableAmount), minAmount: nullable(form.minAmount), maxAmount: nullable(form.maxAmount), locationPreference: nullable(form.locationPreference), involvementLevel: nullable(form.involvementLevel) });
-    if (!activityOnly && profile.roleCode === 'professional') Object.assign(fields, { availabilityHoursPerWeek: form.availabilityHoursPerWeek ? Number(form.availabilityHoursPerWeek) : null, availableFrom: nullable(form.availableFrom), compensationType: nullable(form.compensationType), compensationMin: nullable(form.compensationMin), compensationMax: nullable(form.compensationMax), equityPct: nullable(form.equityPct), experiences });
+    if (!activityOnly && profile.roleCode === 'investor') Object.assign(fields, { investorType: nullable(form.investorType), availableAmount: nullable(form.availableAmount), minAmount: nullable(form.minAmount), maxAmount: nullable(form.maxAmount), locationPreference: nullable(form.locationPreference), involvementLevel: nullable(form.involvementLevel), ...(nullable(form.involvementPreference) !== (profile.profileFields.involvementPreference ?? null) && { involvementPreference: nullable(form.involvementPreference) }) });
+    if (!activityOnly && profile.roleCode === 'professional') Object.assign(fields, { availabilityHoursPerWeek: form.availabilityHoursPerWeek ? Number(form.availabilityHoursPerWeek) : null, ...(nullable(form.availabilityCommitment) !== (profile.profileFields.availabilityCommitment ?? null) && { availabilityCommitment: nullable(form.availabilityCommitment) }), ...(nullable(form.professionalExperienceLevel) !== (profile.profileFields.professionalExperienceLevel ?? null) && { professionalExperienceLevel: nullable(form.professionalExperienceLevel) }), availableFrom: nullable(form.availableFrom), compensationType: nullable(form.compensationType), compensationMin: nullable(form.compensationMin), compensationMax: nullable(form.compensationMax), equityPct: nullable(form.equityPct), experiences });
     }
     try {
       const updated = await updateMyProfile(authenticatedFetch, fields, profile.roleCode);
@@ -295,6 +296,7 @@ export default function EditProfileScreen() {
         <Text accessibilityRole="header" style={styles.section}>Investment focus</Text>
         <FormField label="Preferred investment location" editable={!saving} value={form.locationPreference} error={fieldErrors.locationPreference} onChangeText={(v) => set('locationPreference', v)} />
         <FormField label="Involvement level" editable={!saving} value={form.involvementLevel} error={fieldErrors.involvementLevel} onChangeText={(v) => set('involvementLevel', v)} />
+        <Choice label="Preferred involvement" disabled={saving} error={fieldErrors.involvementPreference} value={form.involvementPreference} options={[[ '', 'Not specified'], ['passive', 'Passive'], ['advisory', 'Advisory'], ['hands_on', 'Hands-on'], ['flexible', 'Flexible']]} onChange={(v) => set('involvementPreference', v)} />
         {catalogs ? <>
           <Text style={styles.section}>Preferred industries</Text>
           <View style={styles.choiceRow}>{catalogs.industry?.map(({code, label}) => {
@@ -322,13 +324,15 @@ export default function EditProfileScreen() {
         <Text accessibilityRole="header" style={styles.section}>Availability</Text>
         <FormField label="Availability hours per week" editable={!saving} keyboardType="number-pad" value={form.availabilityHoursPerWeek} error={fieldErrors.availabilityHoursPerWeek} onChangeText={(v) => set('availabilityHoursPerWeek', v)} />
         <FormField label="Available from (YYYY-MM-DD)" editable={!saving} value={form.availableFrom} error={fieldErrors.availableFrom} onChangeText={(v) => set('availableFrom', v)} />
+        <Choice label="Availability commitment" disabled={saving} error={fieldErrors.availabilityCommitment} value={form.availabilityCommitment} options={[[ '', 'Not specified'], ['part_time', 'Part-time'], ['full_time', 'Full-time'], ['flexible', 'Flexible']]} onChange={(v) => set('availabilityCommitment', v)} />
+        <Choice label="Professional experience" disabled={saving} error={fieldErrors.professionalExperienceLevel} value={form.professionalExperienceLevel} options={[[ '', 'Not specified'], ['entry', 'Entry'], ['experienced', 'Experienced'], ['expert', 'Expert']]} onChange={(v) => set('professionalExperienceLevel', v)} />
         <Text accessibilityRole="header" style={styles.section}>Compensation preferences</Text>
         <Choice label="Compensation model" disabled={saving} error={fieldErrors.compensationType} value={form.compensationType} options={[['', 'Not set'], ['salary', 'Salary'], ['equity', 'Equity'], ['hybrid', 'Hybrid']]} onChange={(v) => set('compensationType', v)} />
         {money('compensationMin', 'Minimum compensation')}
         {money('compensationMax', 'Maximum compensation')}
         <FormField label="Equity percent" editable={!saving} keyboardType="decimal-pad" value={form.equityPct} error={fieldErrors.equityPct} onChangeText={(v) => set('equityPct', v)} />
         <Text accessibilityRole="header" style={styles.section}>Skills and experience</Text>
-        {catalogs?.skill_proficiency ? <Choice label="Overall experience level" disabled={saving}
+        {catalogs?.skill_proficiency ? <Choice label="Skill proficiency level" disabled={saving}
           error={fieldErrors.experienceLevel}
           value={(selections.experienceLevel === undefined ? profile.profileFields.experienceLevel : selections.experienceLevel) ?? ''}
           options={[['', 'Not set'], ...catalogs.skill_proficiency.map(({ code, label }): [string, string] => [code, label])]}

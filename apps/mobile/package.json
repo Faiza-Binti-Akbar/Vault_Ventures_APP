@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@react-native-vector-icons/lucide": "^14.0.0",
     "expo": "~58.0.26",
     "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",
@@ -34,7 +35,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "test": "node --test test/foundation-session.test.cjs test/signup-network.test.cjs",
+    "test": "node --test test/foundation-session.test.cjs test/signup-network.test.cjs test/matching-api.test.cjs",
     "typecheck": "tsc --noEmit",
     "android": "expo start --android",
     "ios": "expo start --ios",

@@ -1,142 +1,80 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-
-import { ProfilePhoto } from '../components/ProfilePhoto';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ParticipantProfile } from '../services/profileApi';
-import { colors, radius } from '../theme';
-import { formatBdt } from '../utils/formatBdt';
-import { identityStatus, isDashboardOnboarding } from './dashboardProfile';
-import { DashboardAccountDetails } from './DashboardAccountDetails';
-import { DashboardQuickActions } from './DashboardQuickActions';
+import { colors, radius, spacing, typography } from '../theme';
+import { DashboardIcon } from './DashboardIcon';
+import { DashboardExperience, dashboardMoney, dashboardReadable, type DashboardRenderState } from './DashboardExperience';
+import { Percent } from './InvestorDashboard';
+import type { MatchResult } from '../services/matchingApi';
 
-const readable = (code: string) => code.split('_').map((part) =>
-  part.length <= 3 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
-
-const dateFormat = new Intl.DateTimeFormat('en-BD', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
-function availableDate(value?: string | null) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(date.valueOf()) ? undefined : dateFormat.format(date);
-}
-
-function edit(section: string) {
-  router.push({ pathname: '/edit-profile', params: { section } });
-}
-
-function Action({ label, onPress }: { label: string; onPress(): void }) {
-  return <Pressable style={styles.action} accessibilityRole="button" onPress={onPress}>
-    <Text style={styles.actionText}>{label}</Text><Text accessible={false} style={styles.arrow}>›</Text>
-  </Pressable>;
-}
-
-function ProfessionalBrief({ fields }: { fields: ParticipantProfile['profileFields'] }) {
-  const primary = fields.primarySkillCodes ?? [];
-  const proficiency = new Map(fields.skills?.map(({ code, proficiency }) => [code, proficiency]));
-  const skills = [...new Set([...primary, ...proficiency.keys()])].slice(0, 4);
-  const model = fields.compensationType;
-  const firstProject = fields.projects?.[0];
-  const firstExperience = fields.experiences?.[0];
-  const startDate = availableDate(fields.availableFrom);
-
-  return <>
-    <View style={styles.overview}>
-      <Text accessibilityRole="header" style={styles.overviewTitle}>Professional overview</Text>
-      <View style={styles.overviewTile}>
-        <Text style={styles.overviewDetail}>Declared availability · {
-          fields.availabilityHoursPerWeek == null ? 'Not set' : `${fields.availabilityHoursPerWeek} hours per week`
-        }</Text>
-        {startDate ? <Text style={styles.overviewDetail}>Available from {startDate}</Text> : null}
-      </View>
-      {model ? <Text style={styles.overviewDetail}>Preferred compensation · {readable(model)}</Text> : null}
-      {(model === 'salary' || model === 'hybrid') ? (
-        <Text style={styles.overviewDetail}>Salary preference · {formatBdt(fields.compensationMin)} to {formatBdt(fields.compensationMax)}</Text>
-      ) : null}
-      {(model === 'equity' || model === 'hybrid') && fields.equityPct != null ? (
-        <Text style={styles.overviewDetail}>Preferred equity · {fields.equityPct}%</Text>
-      ) : null}
-    </View>
-    <DashboardQuickActions actions={[
-      { label: 'Edit professional details', section: 'professional' },
-      { label: firstExperience ? 'Manage experience' : 'Add experience', section: 'experience' },
-      { label: fields.projects?.length === 0 ? 'Add a portfolio project' : 'Manage portfolio projects', section: 'projects' },
-    ]} />
-    <View style={styles.brief}>
-      <Text accessibilityRole="header" style={styles.heading}>Expertise & portfolio</Text>
-      {skills.length ? <View style={styles.skills}>{skills.map((code) => {
-        const level = proficiency.get(code);
-        return <View key={code} style={styles.skill}>
-          <Text style={styles.skillName}>{fields.primarySkills?.[primary.indexOf(code)] ?? readable(code)}</Text>
-          {level ? <Text style={styles.detail}>{readable(level)}</Text> : null}
-        </View>;
-      })}</View> : <Text style={styles.detail}>No skills listed yet.</Text>}
-      {firstExperience ? <Text style={styles.detail}>{firstExperience.roleTitle}{firstExperience.organisation ? ` · ${firstExperience.organisation}` : ''}</Text> : null}
-      {firstProject ? <Text style={styles.detail}>{firstProject.title} · {firstProject.contribution}</Text> : null}
-    </View>
-  </>;
-}
-
-export function ProfessionalDashboard({ profile, tier, emailVerified, sections }: {
-  profile: ParticipantProfile;
-  tier: number;
-  emailVerified: boolean;
-  sections?: React.ReactNode;
-}) {
+export function ProfessionalDashboard({ profile, tier }: { profile: ParticipantProfile; tier: number; emailVerified: boolean }) {
   const fields = profile.profileFields;
-  const name = fields.displayName?.trim();
-  const completion = profile.completeness;
-  const onboarding = isDashboardOnboarding(completion);
-
-  return <>
-    <View style={styles.identity}>
-      <View style={styles.copy}>
-        <Text style={styles.kicker}>SKILLED PROFESSIONAL</Text>
-        <Text accessibilityRole="header" style={styles.title}>{name ? `Welcome, ${name}` : 'Welcome'}</Text>
-        {fields.professionalTitle ? <Text style={styles.detail}>{fields.professionalTitle}</Text> : null}
+  const name = fields.displayName?.trim().split(/\s+/)[0];
+  const skills = [...new Set([...(fields.primarySkillCodes ?? []), ...(fields.skills ?? []).map(({ code }) => code)])].slice(0, 5);
+  const proficiency = new Map(fields.skills?.map((skill) => [skill.code, skill.proficiency]));
+  const labels = new Map((fields.primarySkillCodes ?? []).map((code, index) => [code, fields.primarySkills?.[index] ?? dashboardReadable(code)]));
+  const experience = fields.experiences?.[0];
+  const startDate = fields.availableFrom ? formatDate(fields.availableFrom) : undefined;
+  return <DashboardExperience role="professional" profile={profile} tier={tier}>
+    {(state) => <>
+      <View style={styles.hero}>
+        <View style={styles.identity}><View style={styles.avatar}><DashboardIcon name="person" color={colors.white} /></View><View style={styles.identityCopy}>
+          <Text style={styles.kicker}>SKILLED PROFESSIONAL</Text><Text accessibilityRole="header" style={styles.title}>Good morning{name ? `, ${name}` : ''}</Text>
+          <Text style={styles.subtitle}>{fields.professionalTitle || fields.headline || 'Your professional workspace'}</Text>
+        </View><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'professional' } })} style={styles.edit}><DashboardIcon name="edit" color={colors.white} /></Pressable></View>
+        <View style={styles.availability}><View style={styles.availabilityIcon}><DashboardIcon name="check" color={colors.positive} /></View><View style={styles.availabilityCopy}><Text style={styles.availabilityTitle}>{fields.availabilityCommitment ? dashboardReadable(fields.availabilityCommitment) : 'Availability not set'}</Text><Text style={styles.availabilityDetail}>{fields.availabilityHoursPerWeek == null ? 'Weekly hours not set' : `${fields.availabilityHoursPerWeek} hours per week`}{startDate ? ` · From ${startDate}` : ''}</Text></View></View>
       </View>
-      <ProfilePhoto compact fallbackOnly displayName={name || 'Vault Ventures'} />
-    </View>
-    {!onboarding ? <ProfessionalBrief fields={fields} /> : null}
-    {sections}
-    <DashboardAccountDetails onboarding={onboarding} completion={completion} tier={tier}>
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>{onboarding ? 'Set up your professional profile' : 'Profile progress'}</Text>
-      {completion.calculationStatus === 'demo' ? <>
-        <Text style={styles.detail}>{`${completion.percentage}% profile complete`}</Text>
-        {completion.actions?.map(({ label, section }) =>
-          <Action key={label} label={label} onPress={() => edit(section)} />)}
-        {completion.missing.length > 0 && !completion.actions?.length
-          ? <Action label="Continue profile setup" onPress={() => router.push('/edit-profile')} /> : null}
-      </> : <Text style={styles.detail}>Profile completion is unavailable.</Text>}
-    </View>
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>Verification</Text>
-      <Action label={identityStatus(tier)}
-        onPress={() => router.push('/identity-verification')} />
-      {emailVerified ? <Text style={styles.detail}>Email verified</Text>
-        : <Action label="Verify your email" onPress={() => router.push('/verify-email')} />}
-    </View>
-    </DashboardAccountDetails>
-  </>;
+      <Section title="Professional overview" action="Edit details" onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'professional' } })} />
+      <View style={styles.overviewGrid}>
+        <Metric icon="briefcase" label="Experience" value={experience ? `${experience.durationMonths ? years(experience.durationMonths) : fields.professionalExperienceLevel ? dashboardReadable(fields.professionalExperienceLevel) : 'Details on profile'}` : fields.professionalExperienceLevel ? dashboardReadable(fields.professionalExperienceLevel) : 'Not set'} detail={experience ? [experience.roleTitle, experience.organisation].filter(Boolean).join(' · ') : 'Declared experience level'} />
+        <Metric icon="chart" label="Compensation" value={fields.compensationType ? dashboardReadable(fields.compensationType) : 'Not set'} detail={fields.compensationType === 'salary' || fields.compensationType === 'hybrid' ? `${dashboardMoney(fields.compensationMin)} – ${dashboardMoney(fields.compensationMax)}` : fields.compensationType === 'equity' ? (fields.equityPct ? `${fields.equityPct}% preference` : 'Equity preference') : 'Declared preference'} />
+      </View>
+      <Section title="Skills & proficiency" action="Manage" onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'professional' } })} />
+      {skills.length ? <View style={styles.skillList}>{skills.map((code) => <View key={code} style={styles.skill}><Text style={styles.skillName}>{labels.get(code) ?? dashboardReadable(code)}</Text><Text style={styles.skillLevel}>{proficiency.has(code) ? dashboardReadable(proficiency.get(code)!) : 'Declared'}</Text></View>)}</View>
+        : <Unavailable title="Add your skills" detail="Declare relevant skills and proficiency to strengthen your professional profile and matching evidence." action="Edit profile" onPress={() => router.push({ pathname: '/edit-profile', params: { section: 'professional' } })} />}
+      <Section title="Business opportunities" action="Discover" onPress={() => router.push('/discovery')} />
+      <Recommendations state={state} />
+      <Section title="Matching consent" action="Review disclosure" onPress={() => router.push('/matches')} />
+      <View style={styles.consent}><View style={styles.consentIcon}><DashboardIcon name="shield" color={colors.roleProfessional} /></View><View style={styles.consentCopy}><Text style={styles.consentTitle}>Profile matching</Text><Text style={styles.secondary}>{state.matchingConsent ? state.matchingConsent.granted ? 'Consent granted' : 'Consent not granted' : 'Consent status unavailable'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Review matching disclosure and consent" onPress={() => router.push('/matches')} style={styles.touch}><DashboardIcon name="chevron" color={colors.accent} /></Pressable></View>
+      <Section title="Discoverability & consent" action="Privacy controls" onPress={() => router.push('/discoverability')} />
+      <View style={styles.consent}><View style={styles.consentIcon}><DashboardIcon name="shield" color={colors.roleProfessional} /></View><View style={styles.consentCopy}><Text style={styles.consentTitle}>Professional profile visibility</Text><Text style={styles.secondary}>{state.discoverability ? `${state.discoverability.consents.generalDiscovery.granted ? 'General discovery on' : 'General discovery off'} · ${state.discoverability.consents.matchCandidate.granted ? 'Matching on' : 'Matching off'}` : 'Consent status unavailable'}</Text></View><Pressable accessibilityRole="button" onPress={() => router.push('/discoverability')} style={styles.touch}><DashboardIcon name="chevron" color={colors.accent} /></Pressable></View>
+      <Section title="Saved opportunities" action="View saved" onPress={() => router.push('/saved-items')} /><SavedSummary state={state} />
+      <Section title="Professional profile readiness" action="Edit profile" onPress={() => router.push('/profile')} /><ProfileSummary />
+    </>}
+  </DashboardExperience>;
 }
+
+function formatDate(value: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined; const date = new Date(`${value}T00:00:00Z`); return Number.isNaN(date.valueOf()) ? undefined : new Intl.DateTimeFormat('en-BD', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date); }
+function years(months: number) { const year = Math.floor(months / 12); const rest = months % 12; return `${year ? `${year} yr${year === 1 ? '' : 's'}` : ''}${year && rest ? ' ' : ''}${rest ? `${rest} mo` : ''}` || 'Less than a month'; }
+
+function Recommendations({ state }: { state: DashboardRenderState }) {
+  if (state.loading && !state.matchPage) return <Loading label="Checking eligible opportunities" />;
+  if (state.failure && !state.matchPage) return <Unavailable title="Recommendations unavailable" detail="The matching service could not be reached." action="Retry" onPress={state.refresh} />;
+  if (state.matchPage?.status === 'locked') return <Unavailable title="Recommendations are currently unavailable" detail="Listing review, publication and moderation controls must be connected before recommendations can be shown." action="Browse published Businesses" onPress={() => router.push('/discovery')} />;
+  if (state.matchPage?.status === 'consent_required' || (state.matchPage && !state.matchingConsent?.granted)) return <Unavailable title="Matching consent needed" detail="Review the approved profile-field disclosure before matching uses your declared profile preferences." action="Review consent" onPress={() => router.push('/matches')} />;
+  if (!state.matchPage || state.matchPage.results.length === 0) return <Unavailable title="No eligible opportunities yet" detail="Only eligible, published Business profiles can appear when the current publication and consent gates allow matching." action="Browse Discovery" onPress={() => router.push('/discovery')} />;
+  return <View style={styles.stack}>{state.matchPage.results.slice(0, 3).map((item) => <MatchCard key={item.publicId} item={item} />)}</View>;
+}
+
+function MatchCard({ item }: { item: MatchResult }) { return <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/matches/[matchId]', params: { matchId: item.publicId } })} style={styles.matchCard}>
+  <View style={styles.matchHead}><View style={styles.businessMark}><Text style={styles.initial}>{(item.business?.businessName || 'B').charAt(0).toUpperCase()}</Text></View><View style={styles.matchCopy}><Text style={styles.cardTitle}>{item.business?.businessName || 'Published Business'}</Text><Text style={styles.secondary}>{[item.business?.industryLabel, item.business?.stageLabel].filter(Boolean).join(' · ') || 'Founder-published opportunity'}</Text></View><DashboardIcon name="chevron" color={colors.inkMuted} /></View>
+  {item.business?.description ? <Text numberOfLines={2} style={styles.secondary}>{item.business.description}</Text> : null}
+  <View style={styles.indicators}><Percent label="Compatibility" value={item.compatibility} tone="accent" /><Percent label="Weighted evidence completeness" value={item.completeness} tone="positive" /></View>
+  <View style={styles.matchFoot}><Text style={styles.grade}>{item.rankable ? item.grade : 'Not ranked'}</Text><Text style={styles.why}>Why this fit? · Factors  ›</Text></View>
+</Pressable>; }
+
+function SavedSummary({ state }: { state: DashboardRenderState }) { if (state.loading && !state.savedItems.length) return <Loading label="Loading saved opportunities" />; if (state.savedItemsError) return <Unavailable title="Saved opportunities unavailable" detail={state.savedItemsError} action="Retry" onPress={state.refreshSavedItems} />; const items = state.savedItems.filter((item) => item.targetType === 'business'); if (!items.length) return <Unavailable title="Nothing saved yet" detail="Save a published Business from Discovery to keep it in your private list." action="Explore Discovery" onPress={() => router.push('/discovery')} />; return <View style={styles.card}>{items.map((item) => <View key={item.bookmarkId} style={styles.savedRow}><DashboardIcon name="bookmark" color={colors.roleProfessional} /><View style={styles.matchCopy}><Text style={styles.cardTitle}>{item.available && item.target && 'businessName' in item.target ? item.target.businessName : 'Saved Business'}</Text><Text style={styles.secondary}>{item.available ? 'Private saved opportunity' : 'This saved target is no longer available'}</Text></View></View>)}</View>; }
+function ProfileSummary() { return <View style={styles.card}><Text style={styles.cardTitle}>Professional profile readiness</Text><Text style={styles.secondary}>Profile completion status is not yet available. Review your declared role details and experience.</Text><Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={styles.profileAction}><Text style={styles.actionText}>Review professional profile</Text><DashboardIcon name="chevron" color={colors.accent} /></Pressable></View>; }
+function Section({ title, action, onPress }: { title: string; action?: string; onPress?(): void }) { return <View style={styles.sectionHead}><Text style={styles.sectionTitle}>{title}</Text>{action && onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.sectionLink}><Text style={styles.link}>{action}  ›</Text></Pressable> : null}</View>; }
+function Metric({ icon, label, value, detail }: { icon: 'briefcase'|'chart'; label: string; value: string; detail: string }) { return <View style={styles.metric}><View style={styles.metricHead}><DashboardIcon name={icon} color={colors.roleProfessional} /><Text style={styles.metricLabel}>{label}</Text></View><Text style={styles.metricValue}>{value}</Text><Text style={styles.secondary}>{detail}</Text></View>; }
+function Loading({ label }: { label: string }) { return <View style={styles.unavailable}><ActivityIndicator color={colors.roleProfessional} /><Text style={styles.secondary}>{label}</Text></View>; }
+function Unavailable({ title, detail, action, onPress }: { title: string; detail: string; action?: string; onPress?(): void }) { return <View style={styles.unavailable}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.secondary}>{detail}</Text>{action && onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.inline}><Text style={styles.actionText}>{action}  ›</Text></Pressable> : null}</View>; }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
-  copy: { flex: 1, gap: 3 },
-  kicker: { color: colors.evergreen, fontWeight: '800', fontSize: 11, letterSpacing: 1.4 },
-  title: { color: colors.ink, fontSize: 23, fontWeight: '700' },
-  overview: { backgroundColor: colors.evergreenDark, borderRadius: radius.large, padding: 16, gap: 9 },
-  overviewTile: { backgroundColor: colors.evergreen, borderRadius: radius.small, padding: 10, gap: 4 },
-  overviewTitle: { color: colors.gold, fontSize: 14, fontWeight: '800' },
-  overviewDetail: { color: colors.mint, fontSize: 13, lineHeight: 19 },
-  brief: { gap: 6 },
-  heading: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  detail: { color: colors.inkMuted, fontSize: 14, lineHeight: 21 },
-  skills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 3 },
-  skill: { backgroundColor: colors.paper, borderRadius: radius.small, paddingVertical: 7, paddingHorizontal: 11, maxWidth: '100%' },
-  skillName: { color: colors.evergreenDark, fontSize: 14, fontWeight: '700' },
-  section: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, gap: 4 },
-  action: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  actionText: { color: colors.evergreenDark, fontSize: 14, fontWeight: '700', flexShrink: 1 },
-  arrow: { color: colors.evergreen, fontSize: 19 },
+  hero: { backgroundColor: colors.roleProfessional, borderRadius: radius.large, padding: spacing.large, gap: spacing.medium }, identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.small }, avatar: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.whiteMuted, alignItems: 'center', justifyContent: 'center' }, identityCopy: { flex: 1, gap: 2 }, kicker: { color: colors.roleProfessionalSoft, fontSize: typography.caption, fontWeight: '800', letterSpacing: 0.9 }, title: { color: colors.white, fontSize: 22, lineHeight: 28, fontWeight: '800' }, subtitle: { color: colors.whiteMuted, fontSize: typography.caption }, edit: { width: 42, height: 42, borderWidth: 1, borderColor: colors.whiteBorder, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  availability: { minHeight: 52, padding: spacing.small, borderRadius: 12, backgroundColor: colors.whiteMuted, flexDirection: 'row', alignItems: 'center', gap: spacing.small }, availabilityIcon: { width: 31, height: 31, borderRadius: 10, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }, availabilityCopy: { flex: 1 }, availabilityTitle: { color: colors.ink, fontSize: typography.caption, fontWeight: '700' }, availabilityDetail: { color: colors.inkMuted, fontSize: 11, marginTop: 1 },
+  sectionHead: { minHeight: 35, marginTop: spacing.xsmall, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, sectionTitle: { color: colors.ink, fontSize: typography.bodyLarge, fontWeight: '700' }, sectionLink: { minHeight: 40, justifyContent: 'center' }, link: { color: colors.accent, fontSize: typography.caption, fontWeight: '700' }, overviewGrid: { flexDirection: 'row', gap: spacing.small }, metric: { flex: 1, minHeight: 92, padding: spacing.small, gap: 5, borderRadius: radius.medium, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }, metricHead: { flexDirection: 'row', alignItems: 'center', gap: 6 }, metricLabel: { color: colors.inkMuted, fontSize: 11, fontWeight: '700' }, metricValue: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  skillList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small }, skill: { minWidth: '46%', flexGrow: 1, backgroundColor: colors.roleProfessionalSoft, borderColor: colors.roleProfessionalSoft, borderWidth: 1, borderRadius: 11, paddingVertical: spacing.small, paddingHorizontal: spacing.medium }, skillName: { color: colors.roleProfessional, fontSize: typography.caption, fontWeight: '700' }, skillLevel: { color: colors.inkMuted, fontSize: 11, marginTop: 3 },
+  unavailable: { minHeight: 74, padding: spacing.medium, gap: spacing.xsmall, alignItems: 'flex-start', justifyContent: 'center', backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium }, card: { padding: spacing.medium, gap: spacing.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium }, cardTitle: { color: colors.ink, fontSize: typography.body, fontWeight: '700' }, secondary: { color: colors.inkMuted, fontSize: typography.caption, lineHeight: 18 }, inline: { minHeight: 40, justifyContent: 'center' }, actionText: { color: colors.accent, fontSize: typography.caption, fontWeight: '700' }, stack: { gap: spacing.small }, matchCard: { padding: spacing.medium, gap: spacing.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium }, matchHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.small }, businessMark: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.roleProfessionalSoft, alignItems: 'center', justifyContent: 'center' }, initial: { color: colors.roleProfessional, fontSize: 16, fontWeight: '800' }, matchCopy: { flex: 1 }, indicators: { flexDirection: 'row', gap: spacing.small }, matchFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.small }, grade: { color: colors.positive, fontSize: typography.caption, fontWeight: '700' }, why: { color: colors.accent, fontSize: 11, fontWeight: '700' },
+  consent: { minHeight: 62, padding: spacing.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', gap: spacing.small }, consentIcon: { width: 37, height: 37, borderRadius: 11, backgroundColor: colors.roleProfessionalSoft, alignItems: 'center', justifyContent: 'center' }, consentCopy: { flex: 1 }, consentTitle: { color: colors.ink, fontSize: typography.caption, fontWeight: '700' }, touch: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' }, savedRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: spacing.small }, profileAction: { minHeight: 40, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

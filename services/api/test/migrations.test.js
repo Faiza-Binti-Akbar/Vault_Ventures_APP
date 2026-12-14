@@ -70,6 +70,10 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261211142000_business_investment_intent',
       '20261211143000_business_evidence_collection',
       '20261211144000_business_evidence_history_index',
+      '20261213120000_business_discovery_indexes',
+      '20261213121000_matching_profile_alignment',
+      '20261214120000_participant_matching_foundation',
+      '20261214130000_participant_discovery_bookmarks',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -105,6 +109,23 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
   assert.match(readiness, /UNIQUE KEY uq_scoring_domain_version \(domain, version\)/);
   assert.match(readiness, /FOREIGN KEY \(business_id, input_version_id\)/);
   assert.match(readiness, /'readiness-r1'/);
+  const discovery = migrations.find(({ version }) => version === '20261213120000_business_discovery_indexes').sql;
+  const alignment = migrations.find(({ version }) => version === '20261213121000_matching_profile_alignment').sql;
+  assert.match(alignment, /professional_experience_level/);
+  assert.match(alignment, /availability_commitment/);
+  assert.match(alignment, /involvement_preference/);
+  assert.match(discovery, /ix_business_discovery_status_update/);
+  assert.match(discovery, /ix_business_submission_discovery_latest/);
+  const matching = migrations.find(({ version }) => version === '20261214120000_participant_matching_foundation').sql;
+  assert.match(matching, /CREATE TABLE business_matching_projections/);
+  assert.match(matching, /CREATE TABLE participant_matching_consent_events/);
+  assert.match(matching, /BEFORE UPDATE ON business_matching_projections/);
+  assert.match(matching, /BEFORE DELETE ON participant_matching_consent_events/);
+  const phase053 = migrations.find(({ version }) => version === '20261214130000_participant_discovery_bookmarks').sql;
+  assert.match(phase053, /CREATE TABLE participant_discoverability_consent_events/);
+  assert.match(phase053, /CREATE TABLE participant_bookmarks/);
+  assert.match(phase053, /uq_bookmark_counterparty/);
+  assert.match(phase053, /BEFORE DELETE ON participant_discoverability_consent_events/);
 });
 
 test('migration history prevents silent reruns', async () => {

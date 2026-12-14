@@ -19,14 +19,13 @@ test('Business lifecycle guidance separates eligibility, pending review and stat
 
 const saved = { accessToken: 'access', refreshToken: 'refresh', account: { accountId: 'owner' } };
 
-test('Business funding formatting preserves two decimal places without number conversion', () => {
-  assert.equal(bdt.formatBdt('250000.5', true), '৳2,50,000.50');
-  assert.equal(bdt.formatBdt('0', true), '৳0.00');
-  assert.equal(bdt.formatBdt('9999999999999999.99', true), '৳9,99,99,99,99,99,99,999.99');
+test('Business funding formatting preserves BDT grouping and decimal precision without number conversion', () => {
+  assert.equal(bdt.formatBdt('250000.5', true), 'BDT 2,50,000.50');
+  assert.equal(bdt.formatBdt('0', true), 'BDT 0.00');
+  assert.equal(bdt.formatBdt('9999999999999999.99', true), 'BDT 9,99,99,99,99,99,99,999.99');
   assert.equal(bdt.formatBdt(null, true), 'Not set');
-  assert.equal(bdt.formatBdt('250000.50'), '৳2,50,000.5');
+  assert.equal(bdt.formatBdt('250000.50'), 'BDT 2,50,000.5');
 });
-
 test('authenticated reads share rotation, writes are not replayed, and logout rejects delayed data', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/auth/AuthContext.tsx'), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: {
@@ -191,7 +190,7 @@ test('root layout does not mount protected screens until validated and removes a
   const allowed = render().props.children[0];
   assert.equal(allowed.props.children[1].props.guard, true);
   assert.deepEqual(allowed.props.children[1].props.children.map((screen) => screen.props.name),
-    ['home', 'businesses', 'profile', 'edit-profile', 'settings', 'change-password', 'verify-email', 'identity-verification']);
+    ['home', 'businesses', 'readiness', 'discovery', 'discovery/[businessId]', 'matches', 'matches/[matchId]', 'discoverability', 'saved-items', 'discovery/participants', 'profile', 'edit-profile', 'settings', 'change-password', 'verify-email', 'identity-verification']);
   state = {};
   const signedOut = render().props.children[0];
   assert.equal(signedOut.props.children[1].props.guard, false);
@@ -262,74 +261,71 @@ test('workspace read uses server profile role instead of first membership and re
   await assert.rejects(stale, /changed during loading/);
 });
 
-test('Home clears stale snapshots, exposes network retry and reloads the confirmed workspace', async () => {
+test('Home retries workspace failures and renders the role returned by the current workspace API', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/app/home.tsx'), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
   } });
   const jsx = (type, props) => ({ type, props });
-  const state = [];
+  const slots = [];
   let index = 0;
   let focus;
   let load;
-  let retries = 0;
+  let requested = 0;
   const mocks = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     react: {
       useCallback: (fn) => fn,
       useState(initial) {
         const slot = index++;
-        if (!(slot in state)) state[slot] = initial;
-        return [state[slot], (value) => { state[slot] = value; }];
+        if (!(slot in slots)) slots[slot] = initial;
+        return [slots[slot], (value) => { slots[slot] = typeof value === 'function' ? value(slots[slot]) : value; }];
       },
     },
     'expo-router': { useFocusEffect: (effect) => { focus = effect; } },
-    'react-native': { ActivityIndicator: 'loading', StyleSheet: { create: (value) => value } },
-    'react-native-safe-area-context': { SafeAreaView: 'safe-area' },
-    '../auth/AuthContext': { useAuth: () => ({ account: { accountId: 'owner' } }) },
+    'react-native': { ActivityIndicator: 'loading', View: 'view' },
+    '../auth/AuthContext': { useAuth: () => ({ account: { accountId: 'owner' }, authenticatedFetch: async () => new Response(null, { status: 204 }) }) },
     '../components/Button': { Button: 'button' },
     '../components/Notice': { Notice: 'notice' },
     '../workspace/FounderDashboard': { FounderDashboard: 'founder' },
     '../workspace/InvestorDashboard': { InvestorDashboard: 'investor' },
     '../workspace/ProfessionalDashboard': { ProfessionalDashboard: 'professional' },
-    '../workspace/DashboardSections': { DashboardSections: 'sections' },
-    '../workspace/dashboardProfile': dashboardProfile,
-    '../workspace/WorkspaceContext': { roleLabel: {}, useWorkspace: () => ({ readDashboard: () => load }) },
-    '../theme': { colors: {} },
+    '../workspace/WorkspaceContext': { useWorkspace: () => ({ readDashboard: () => { requested++; return load; } }) },
+    '../theme': { colors: { canvas: '#fff', accent: '#123' } },
   };
   const loaded = { exports: {} };
   new Function('require', 'module', 'exports', outputText)((name) => mocks[name], loaded, loaded.exports);
-  const workspace = loaded.exports.default().type;
-  const render = () => {
-    index = 0;
-    return workspace({ retry: () => { retries += 1; } });
-  };
+  const render = () => { index = 0; return loaded.exports.default(); };
   const flush = () => new Promise(setImmediate);
-  const snapshot = (roleCode) => ({ profile: { roleCode, completeness: { calculationStatus: 'pending_definition' } }, participant: { verificationTier: 1, emailVerified: true } });
+  const snapshot = (roleCode) => ({ profile: { roleCode, completeness: { calculationStatus: 'pending_definition' }, profileFields: {} }, participant: { verificationTier: 1, emailVerified: true } });
   assert.match(JSON.stringify(render()), /Loading workspace/);
   let finishOld;
   load = new Promise((resolve) => { finishOld = resolve; });
   focus()();
   load = Promise.reject(new TypeError('offline'));
-  const leaveFailure = focus();
+  focus();
   finishOld(snapshot('founder'));
   await flush();
   const failed = render();
   assert.match(JSON.stringify(failed), /Check your internet connection/);
-  failed.props.children[1].props.children.props.children[1].props.onPress();
-  assert.equal(retries, 1);
-  leaveFailure();
+  failed.props.children[1].props.onPress();
+  assert.equal(slots[2], 1);
   load = Promise.resolve(snapshot('professional'));
+  render();
   const leaveProfessional = focus();
   await flush();
-  assert.equal(render().props.children[1].props.children.props.children.type, 'professional');
-  assert.equal(render().props.children[1].props.children.props.children.props.sections.props.role, 'professional');
+  const professional = render();
+  assert.equal(professional.type, 'professional');
+  assert.equal(professional.props.profile.roleCode, 'professional');
   leaveProfessional();
   load = Promise.resolve(snapshot('investor'));
+  render();
   focus();
-  assert.match(JSON.stringify(render()), /Refreshing workspace/);
   await flush();
-  assert.equal(render().props.children[1].props.children.props.children.type, 'investor');
+  const investor = render();
+  assert.equal(investor.type, 'investor');
+  assert.equal(investor.props.profile.roleCode, 'investor');
+  assert.ok(requested >= 4);
 });
 
 test('unavailable dashboard sections are role-specific and expose no fabricated numbers or actions', () => {
@@ -364,171 +360,110 @@ test('unavailable dashboard sections are role-specific and expose no fabricated 
   assert.match(JSON.stringify(render({ kind: 'ready', rows: [{ id: 'test', title: 'Authorized row', status: 'Draft' }] })), /Authorized row.*Draft/);
 });
 
-test('Founder dashboard renders server checklist actions and verification status', () => {
+const dashboardTheme = {
+  colors: Object.fromEntries(['accent','accentStrong','accentSoft','accentSoftStrong','canvas','highlight','highlightSoft','ink','inkMuted','line','negative','positive','positiveSoft','roleInvestor','roleInvestorSoft','roleProfessional','roleProfessionalSoft','scrim','surface','surfaceRaised','warning','warningSoft','white','whiteBorder','whiteMuted'].map((key) => [key, '#123456'])),
+  spacing: { xsmall: 4, small: 8, medium: 12, large: 16, xlarge: 24, xxlarge: 32 },
+  typography: { caption: 12, body: 15, bodyLarge: 17, title: 21, heading: 26, display: 32 },
+  radius: { small: 9, medium: 14, large: 20, pill: 999 },
+};
+const dashboardMatch = { publicId: 'match-1', rankable: true, grade: 'Strong', compatibility: 84, completeness: 76,
+  business: { businessName: 'Northstar Health', industryLabel: 'Health', stageLabel: 'Seed', description: 'Care access platform' } };
+const dashboardState = {
+  business: { id: 'business-1', status: 'published', businessName: 'Northstar Health', industryLabel: 'Health', stageLabel: 'Seed', readiness: { status: 'current', overallScore: 72 } },
+  businessItems: [{ id: 'business-1', status: 'published', businessName: 'Northstar Health', industryLabel: 'Health', stageLabel: 'Seed', readiness: { status: 'current', overallScore: 72 } }],
+  businessState: 'ready', businessNext: null, summary: { totalBusinesses: 1, draftBusinesses: 0, pendingBusinesses: 0, publishedBusinesses: 1 },
+  selectedBusinessId: 'business-1', selectBusiness() {}, refreshBusiness() {}, matchPage: { status: 'ready', results: [dashboardMatch], nextCursor: null },
+  matchingConsent: { granted: true }, discoverability: { consents: { generalDiscovery: { granted: true }, matchCandidate: { granted: true } } },
+  savedItems: [], savedItemsError: '', refreshSavedItems() {}, loading: false, refresh() {},
+};
+const dashboardJsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
+const dashboardText = (node) => Array.isArray(node) ? node.map(dashboardText).join(' ') : typeof node === 'string' || typeof node === 'number' ? String(node) : node?.props ? dashboardText(node.props.children) : '';
+const dashboardButtons = (node) => Array.isArray(node) ? node.flatMap(dashboardButtons) : node?.type === 'button' ? [node] : node?.props ? dashboardButtons(node.props.children) : [];
+function loadDashboardComponent(source, routes, exported, state = dashboardState) {
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
+  const tokens = { ...dashboardTheme, colors: { ...dashboardTheme.colors } };
+  const mocks = {
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    react: { useEffect() {}, useState(initial) { return [initial, () => {}]; } },
+    'react-native': { ActivityIndicator: 'loading', Pressable: 'button', ScrollView: 'scroll', Modal: 'modal', Text: 'text', View: 'view', StyleSheet: { create: (value) => value, hairlineWidth: 1 } },
+    'expo-router': { router: { push: (route) => routes.push(route) } },
+    '../auth/AuthContext': { useAuth: () => ({ authenticatedFetch: async () => new Response(null, { status: 204 }) }) },
+    '../theme': tokens,
+    './DashboardExperience': {
+      DashboardExperience: ({ children }) => children(state),
+      dashboardMoney: (value) => bdt.formatBdt(value),
+      dashboardReadable: (value) => value.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join(' '),
+    },
+    './DashboardIcon': { DashboardIcon: (props) => jsx('icon', props) },
+    '../services/matchingApi': { getMatches: async () => state.matchPage },
+    '../services/businessPresentation': presentation,
+    '../services/readinessApi': { readinessLabel: (value) => value ? `${value.status} ${value.overallScore ?? ''}`.trim() : 'Readiness unavailable' },
+    '../services/businessApi': {},
+    '../utils/formatBdt': bdt,
+    './InvestorDashboard': { Percent: (props) => jsx('percent', { ...props, children: props.label }) },
+  };
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', outputText)((name) => mocks[name], loaded, loaded.exports);
+  return loaded.exports[exported];
+}
+
+test('Founder dashboard presents Business lifecycle, readiness, recommendations and the readiness route', () => {
+  const routes = [];
   const source = fs.readFileSync(path.join(__dirname, '../src/workspace/FounderDashboard.tsx'), 'utf8');
-  const { outputText } = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
-  } });
-  const jsx = (type, props) => ({ type, props });
-  const routes = [];
-  const mocks = {
-    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-    'react-native': { Pressable: 'button', Text: 'text', View: 'view', StyleSheet: { create: (value) => value } },
-    'expo-router': { router: { push: (route) => routes.push(route) } },
-    '../theme': { colors: {}, radius: {} },
-    '../components/ProfilePhoto': { ProfilePhoto: 'profile-photo' },
-    './dashboardProfile': dashboardProfile,
-    './DashboardAccountDetails': 'account-details',
-    './BusinessOverview': { BusinessOverview: 'business-overview' },
-  };
-  const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)((name) => mocks[name], loaded, loaded.exports);
-  const render = (completeness, emailVerified) => loaded.exports.FounderDashboard({
-    profile: { roleCode: 'founder', profileFields: { displayName: '  Amina  ' }, completeness },
-    tier: 1, emailVerified,
-  });
-  const tree = render({
-    calculationStatus: 'demo', percentage: 19, missing: ['Add experience'],
-    actions: [{ label: 'Add experience', section: 'experience' }],
-  }, false);
-  function buttons(node) {
-    if (Array.isArray(node)) return node.flatMap(buttons);
-    if (node?.type === 'button') return [node];
-    return node?.props ? buttons(node.props.children) : [];
-  }
-  assert.match(JSON.stringify(tree), /Welcome, Amina.*Get started.*19%.*Tier 1/);
-  assert.match(JSON.stringify(render({ calculationStatus: 'demo', percentage: 20, missing: [] }, true)), /Profile completion/);
-  buttons(tree).forEach(({ props }) => props.onPress());
-  assert.deepEqual(routes, [
-    { pathname: '/edit-profile', params: { section: 'experience' } },
-    '/identity-verification', '/verify-email',
-  ]);
-  const unavailable = render({ calculationStatus: 'pending_definition', percentage: null }, true);
-  assert.match(JSON.stringify(unavailable), /Profile completion is unavailable/);
-  assert.equal(buttons(unavailable).length, 1);
-  assert.match(JSON.stringify(unavailable), /business-overview/);
+  const Dashboard = loadDashboardComponent(source, routes, 'FounderDashboard');
+  const tree = Dashboard({ profile: { roleCode: 'founder', profileFields: { displayName: 'Amina' } }, tier: 1, emailVerified: true });
+  const content = dashboardText(tree);
+  assert.match(content, /Good morning.*Amina/);
+  assert.match(content, /Venture overview.*Published/);
+  assert.match(content, /Northstar Health.*current 72/);
+  assert.match(content, /Recommended Investors/);
+  assert.match(content, /Recommended Skilled Professionals/);
+  assert.match(content, /Saved for this Business/);
+  const readiness = dashboardButtons(tree).find(({ props }) => dashboardText(props.children).includes('Readiness'));
+  assert.ok(readiness, 'Business readiness action is present');
+  readiness.props.onPress();
+  assert.ok(routes.some((route) => route?.pathname === '/readiness' && route.params.id === 'business-1'));
 });
 
-test('Investor dashboard displays stored BDT preferences and replaces the overview with onboarding below 20%', () => {
+test('Investor dashboard presents declared BDT mandate, saved items and separate match evidence metrics', () => {
+  const routes = [];
   const source = fs.readFileSync(path.join(__dirname, '../src/workspace/InvestorDashboard.tsx'), 'utf8');
-  const { outputText } = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
-  } });
-  const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
-  const routes = [];
-  const mocks = {
-    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-    'react-native': { Pressable: 'button', Text: 'text', View: 'view', StyleSheet: { create: (value) => value } },
-    'expo-router': { router: { push: (route) => routes.push(route) } },
-    '../components/ProfilePhoto': { ProfilePhoto: 'profile-photo' },
-    '../utils/formatBdt': bdt,
-    './dashboardProfile': dashboardProfile,
-    './DashboardAccountDetails': ({ children }) => children,
-    './DashboardQuickActions': { DashboardQuickActions: ({ actions }) => actions.map(({ label, section }) => jsx('button', {
-      children: label, onPress: () => routes.push({ pathname: '/edit-profile', params: { section } }),
-    })) },
-    '../theme': { colors: {}, radius: {} },
-  };
-  const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)((name) => mocks[name], loaded, loaded.exports);
-  const render = (percentage, emailVerified) => loaded.exports.InvestorDashboard({
-    profile: {
-      roleCode: 'investor',
-      profileFields: { displayName: 'Rina', investorType: 'small_micro', availableAmount: '150000', minAmount: '25000' },
-      completeness: {
-        calculationStatus: 'demo', percentage, missing: ['Write a biography'],
-        actions: [{ label: 'Write a biography', section: 'personal' }],
-      },
-    },
-    tier: 1, emailVerified,
-  });
-  function buttons(node) {
-    if (Array.isArray(node)) return node.flatMap(buttons);
-    if (node?.type === 'button') return [node];
-    return node?.props ? buttons(node.props.children) : [];
-  }
-  const overview = render(20, true);
-  assert.match(JSON.stringify(overview), /Welcome, Rina.*৳1,50,000.*৳25,000.*Not set.*Small \/ Micro investor.*Tier 1.*Email verified/);
-  buttons(overview)[0].props.onPress();
-  const onboarding = render(19, false);
-  assert.match(JSON.stringify(onboarding), /Set up your investor profile.*19%.*Write a biography/);
-  assert.doesNotMatch(JSON.stringify(onboarding), /Declared investment budget/);
-  buttons(onboarding).forEach(({ props }) => props.onPress());
-  assert.deepEqual(routes, [
-    { pathname: '/edit-profile', params: { section: 'investor' } },
-    { pathname: '/edit-profile', params: { section: 'personal' } },
-    '/identity-verification', '/verify-email',
-  ]);
+  const Dashboard = loadDashboardComponent(source, routes, 'InvestorDashboard');
+  const tree = Dashboard({ profile: { roleCode: 'investor', profileFields: {
+    displayName: 'Rina', availableAmount: '150000.50', minAmount: '25000', maxAmount: '75000', industries: ['Health'],
+    stagePreference: 'seed', riskPreference: 'moderate', involvementPreference: 'advisory',
+  } }, tier: 1, emailVerified: true });
+  const content = dashboardText(tree);
+  assert.match(content, /Good morning.*Rina/);
+  assert.match(content, /Investment mandate/);
+  assert.match(content, /BDT 1,50,000.5/);
+  assert.match(content, /BDT 25,000/);
+  assert.match(content, /BDT 75,000/);
+  assert.match(content, /Recommended Businesses/);
+  assert.match(content, /Compatibility/);
+  assert.match(content, /Weighted evidence completeness/);
+  assert.match(content, /Northstar Health/);
+  assert.equal(routes.length, 0);
 });
 
-test('Professional dashboard preserves declared preferences and routes onboarding and work editors', () => {
+test('Professional dashboard preserves declared experience, skills, availability and compensation', () => {
+  const routes = [];
   const source = fs.readFileSync(path.join(__dirname, '../src/workspace/ProfessionalDashboard.tsx'), 'utf8');
-  const { outputText } = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
-  } });
-  const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
-  const routes = [];
-  const mocks = {
-    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-    'react-native': { Pressable: 'button', Text: 'text', View: 'view', StyleSheet: { create: (value) => value } },
-    'expo-router': { router: { push: (route) => routes.push(route) } },
-    '../components/ProfilePhoto': { ProfilePhoto: 'profile-photo' },
-    '../utils/formatBdt': bdt,
-    './dashboardProfile': dashboardProfile,
-    './DashboardAccountDetails': ({ children }) => children,
-    './DashboardQuickActions': { DashboardQuickActions: ({ actions }) => actions.map(({ label, section }) => jsx('button', {
-      children: label, onPress: () => routes.push({ pathname: '/edit-profile', params: { section } }),
-    })) },
-    '../theme': { colors: {}, radius: {} },
-  };
-  const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', outputText)((name) => mocks[name], loaded, loaded.exports);
-  const fields = {
-    displayName: 'Rina', professionalTitle: 'Product designer',
-    primarySkillCodes: ['ux'], primarySkills: ['UX Design'], skills: [{ code: 'ux', proficiency: 'advanced' }],
-    availabilityHoursPerWeek: 0, compensationType: 'hybrid', compensationMin: '150000.25', equityPct: '0.50',
-    projects: [{ title: 'Research library', contribution: 'Led interviews' }],
-    experiences: [{ roleTitle: 'Designer', organisation: 'Studio' }],
-  };
-  const render = (percentage, profileFields = fields, emailVerified = false) => loaded.exports.ProfessionalDashboard({
-    profile: {
-      roleCode: 'professional', profileFields,
-      completeness: {
-        calculationStatus: 'demo', percentage, missing: ['Add a biography'],
-        actions: [{ label: 'Add a biography', section: 'personal' }],
-      },
-    },
-    tier: 1, emailVerified,
-  });
-  function buttons(node) {
-    if (Array.isArray(node)) return node.flatMap(buttons);
-    if (node?.type === 'button') return [node];
-    return node?.props ? buttons(node.props.children) : [];
-  }
-  const overview = render(20);
-  function visibleText(node) {
-    if (Array.isArray(node)) return node.map(visibleText).join('');
-    if (typeof node === 'string' || typeof node === 'number') return String(node);
-    return node?.props ? visibleText(node.props.children) : '';
-  }
-  const content = visibleText(overview);
-  for (const value of ['Welcome, Rina', 'Product designer', 'UX Design', 'Advanced', '0 hours per week', '৳1,50,000.25 to Not set', '0.50%', 'Research library', 'Tier 1', 'Verify your email']) {
-    assert.ok(content.includes(value), value);
-  }
-  buttons(overview).slice(0, 3).forEach(({ props }) => props.onPress());
-  const onboarding = render(19);
-  assert.match(JSON.stringify(onboarding), /Set up your professional profile.*19%.*Add a biography/);
-  assert.doesNotMatch(JSON.stringify(onboarding), /Declared availability|Research library/);
-  buttons(onboarding).forEach(({ props }) => props.onPress());
-  assert.deepEqual(routes, [
-    ...['professional', 'experience', 'projects', 'personal'].map((section) => ({ pathname: '/edit-profile', params: { section } })),
-    '/identity-verification', '/verify-email',
-  ]);
-  const sparse = visibleText(render(20, { displayName: null, projects: [] }, true));
-  assert.match(sparse, /Declared availability · Not set.*Add a portfolio project.*No skills listed yet.*Email verified/);
-  assert.doesNotMatch(sparse, /0 hours|Preferred compensation|Verify your email/);
+  const Dashboard = loadDashboardComponent(source, routes, 'ProfessionalDashboard');
+  const tree = Dashboard({ profile: { roleCode: 'professional', profileFields: {
+    displayName: 'Samira', professionalTitle: 'Product designer', headline: 'Product designer in Dhaka',
+    professionalExperienceLevel: 'experienced', availabilityCommitment: 'flexible', availabilityHoursPerWeek: 24,
+    availableFrom: '2027-01-15', compensationType: 'hybrid', compensationMin: '80000', compensationMax: '120000',
+    primarySkillCodes: ['ux'], primarySkills: ['UX Design'], skills: [{ code: 'ux', proficiency: 'expert' }],
+    experiences: [{ durationMonths: 60, roleTitle: 'Senior Designer', organisation: 'Studio' }],
+  } }, tier: 1, emailVerified: true });
+  const content = dashboardText(tree);
+  assert.match(content, /Good morning.*Samira/);
+  for (const value of ['Product designer', 'Experience', 'Skills & proficiency', 'UX Design', 'Expert', 'Flexible', '24 hours per week', 'Compensation', 'BDT 80,000', 'BDT 1,20,000', 'Business opportunities', 'Compatibility', 'Weighted evidence completeness']) assert.ok(content.includes(value), value);
+  assert.doesNotMatch(content, /applications|workspace tasks|portfolio returns/i);
+  assert.equal(routes.length, 0);
 });
-
 test('established dashboards disclose account details on demand while onboarding stays expanded', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/workspace/DashboardAccountDetails.tsx'), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: {

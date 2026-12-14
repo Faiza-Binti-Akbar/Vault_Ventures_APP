@@ -8,6 +8,7 @@ const CATALOG_MIGRATION = '20261128120000_participant_profile_catalog_schema';
 const SIGNUP_PROFILE_MIGRATION = '20261129130000_participant_signup_profile';
 const INVESTOR_HEADLINE_MIGRATION = '20261202120000_investor_profile_headline';
 const PORTFOLIO_MIGRATION = '20261202130000_participant_experience_portfolio';
+const MATCHING_ALIGNMENT_MIGRATION = '20261213121000_matching_profile_alignment';
 
 const PROFILE_TABLE = {
   founder: 'founder_profiles', investor: 'investor_profiles', professional: 'professional_profiles',
@@ -186,6 +187,11 @@ class MySqlProfileRepository {
     return { displayName: accountRows[0]?.display_name ?? null, profile, experiences: experienceRows, selections };
   }
   async updateProfile({ accountDbId, accountRoleId, role, input }) {
+    const alignmentFields = role === 'investor' ? ['involvementPreference'] : role === 'professional' ? ['availabilityCommitment', 'professionalExperienceLevel'] : [];
+    if (alignmentFields.some((field) => Object.hasOwn(input, field))) {
+      const [alignment] = await this.pool.execute('SELECT version FROM schema_migrations WHERE version = ?', [MATCHING_ALIGNMENT_MIGRATION]);
+      if (!alignment.length) throw new ApiError(503, 'PROFILE_ALIGNMENT_REQUIRED', 'Profile matching fields are unavailable until the approved alignment migration is installed.');
+    }
     const checkActive = await this.roleReady();
     const writesCatalog = catalogFields.some((field) => Object.hasOwn(input, field)) ||
       (role === 'founder' && Object.hasOwn(input, 'experiences'));
@@ -242,15 +248,15 @@ class MySqlProfileRepository {
           await saveExperiences(connection, role, profileId, input.experiences, expanded);
         }
       } else if (role === 'investor') {
-        const fields = ['bio', 'investorType', 'availableAmount', 'minAmount', 'maxAmount', 'locationPreference', 'involvementLevel'];
-        const columns = { bio: 'bio', investorType: 'investor_type', availableAmount: 'available_amount', minAmount: 'min_amount', maxAmount: 'max_amount', locationPreference: 'location_preference', involvementLevel: 'involvement_level' };
+        const fields = ['bio', 'investorType', 'availableAmount', 'minAmount', 'maxAmount', 'locationPreference', 'involvementLevel', 'involvementPreference'];
+        const columns = { bio: 'bio', investorType: 'investor_type', availableAmount: 'available_amount', minAmount: 'min_amount', maxAmount: 'max_amount', locationPreference: 'location_preference', involvementLevel: 'involvement_level', involvementPreference: 'involvement_preference' };
         await connection.execute('INSERT INTO investor_profiles (account_role_id) VALUES (?) ON DUPLICATE KEY UPDATE account_role_id = account_role_id', [accountRoleId]);
         const [[stored]] = await connection.execute('SELECT min_amount, max_amount FROM investor_profiles WHERE account_role_id = ? FOR UPDATE', [accountRoleId]);
         validateProfileRange(role, input, stored);
         for (const field of fields) if (Object.hasOwn(input, field)) await connection.execute(`UPDATE investor_profiles SET ${columns[field]} = ? WHERE account_role_id = ?`, [typeof input[field] === 'string' ? input[field].trim() || null : input[field], accountRoleId]);
       } else {
-        const fields = ['bio', 'availabilityHoursPerWeek', 'availableFrom', 'compensationType', 'compensationMin', 'compensationMax', 'equityPct'];
-        const columns = { bio: 'bio', availabilityHoursPerWeek: 'availability_hours_per_week', availableFrom: 'available_from', compensationType: 'compensation_type', compensationMin: 'compensation_min', compensationMax: 'compensation_max', equityPct: 'equity_pct' };
+        const fields = ['bio', 'availabilityHoursPerWeek', 'availabilityCommitment', 'professionalExperienceLevel', 'availableFrom', 'compensationType', 'compensationMin', 'compensationMax', 'equityPct'];
+        const columns = { bio: 'bio', availabilityHoursPerWeek: 'availability_hours_per_week', availabilityCommitment: 'availability_commitment', professionalExperienceLevel: 'professional_experience_level', availableFrom: 'available_from', compensationType: 'compensation_type', compensationMin: 'compensation_min', compensationMax: 'compensation_max', equityPct: 'equity_pct' };
         await connection.execute('INSERT INTO professional_profiles (account_role_id) VALUES (?) ON DUPLICATE KEY UPDATE account_role_id = account_role_id', [accountRoleId]);
         const [[stored]] = await connection.execute('SELECT compensation_min, compensation_max FROM professional_profiles WHERE account_role_id = ? FOR UPDATE', [accountRoleId]);
         validateProfileRange(role, input, stored);

@@ -284,6 +284,16 @@ test('Business HTTP journey on an isolated MariaDB schema', { skip: process.env.
   const submitted=await request(founder,lifeBase+'/submissions','POST',{confirm:true},submissionHeaders);
   assert.equal(submitted.status,202);
   assert.equal(submitted.data.status,'pending_review');
+  const [[matchingSource]]=await admin.execute(`SELECT m.content_revision,m.projection_version,m.snapshot_json,m.snapshot_sha256
+    FROM business_matching_projections m JOIN business_submissions s ON s.id=m.submission_id
+    WHERE s.business_id=(SELECT id FROM businesses WHERE public_id=?) ORDER BY s.id DESC LIMIT 1`,[lifecycleDraft.data.id]);
+  assert.equal(matchingSource.content_revision,lifecycleDraft.data.contentRevision);
+  assert.equal(matchingSource.projection_version,'participant-match-input-v1');
+  const matchingInputs=typeof matchingSource.snapshot_json==='string'?JSON.parse(matchingSource.snapshot_json):matchingSource.snapshot_json;
+  assert.equal(matchingInputs.risk,'moderate');
+  assert.equal(matchingInputs.involvement,'advisory');
+  assert.equal(matchingInputs.requiredAvailability,'part_time');
+  assert.match(matchingSource.snapshot_sha256,/^[a-f0-9]{64}$/);
   assert.equal((await request(founder,lifeBase+'/submissions','POST',{confirm:true},submissionHeaders)).data.replayed,true);
   assert.equal((await request(founder,lifeBase,'PATCH',{description:'blocked'},{'If-Match':'"2"'})).status,409);
   assert.equal((await request(founder,lifeBase+'/publication','POST',{confirm:true},{'If-Match':'"2"','Idempotency-Key':randomUUID()})).error.code,'REVIEW_UNAVAILABLE');

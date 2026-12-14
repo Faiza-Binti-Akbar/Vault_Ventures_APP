@@ -1,4 +1,4 @@
-# Vault Ventures Mobile App - API Contract Specification
+﻿# Vault Ventures Mobile App - API Contract Specification
 
 ## Phase 04.10A implemented Participant extension
 
@@ -10,7 +10,7 @@ Scoped C3 adds owner POST `/:businessId/analysis/source-preview` with exact `sel
 
 Owner Business POST/PATCH/detail includes optional private `industryDetail` (160), `stageDetail` (500), `declaredTeamSize` (canonical unsigned whole-number string/null), and `unlistedRequiredSkills` (normalized distinct names, <=120 Unicode characters, array replacement/[] clearing). Shared and unlisted required skills are limited to 50 in total, retaining the legacy capacity. Omitted fields preserve; semantic changes follow existing content/revision/lifecycle locks. New fields do not enter teaser/submission/public list projections, matching defaults, Readiness scoring, or global reference lists. Create idempotency normalizes labels/order without changing omitted/default payload identity. Owner `demandContext.unlistedSkills` explicitly separates names from shared skill codes.
 
-Existing local file gate also protects `GET /api/v1/me/businesses/:businessId/files/versions?cursor=<resource-revision>`: `data {items,nextCursor}`, at most 20 newest changes. Items: revision/id, action, nullable original slot, date, nullable original file identity/filename/MIME/size/hash and active-association flag. Unknown old slots stay null. No internal path, operation key or restoration/content permission is exposed. Malformed/unknown cursor 400; wrong owner 404. Active content checks remain unchanged. C1–C3 consequential packages in the Phase 04.10A report are recommendations, not approval.
+Existing local file gate also protects `GET /api/v1/me/businesses/:businessId/files/versions?cursor=<resource-revision>`: `data {items,nextCursor}`, at most 20 newest changes. Items: revision/id, action, nullable original slot, date, nullable original file identity/filename/MIME/size/hash and active-association flag. Unknown old slots stay null. No internal path, operation key or restoration/content permission is exposed. Malformed/unknown cursor 400; wrong owner 404. Active content checks remain unchanged. C1â€“C3 consequential packages in the Phase 04.10A report are recommendations, not approval.
 
 
 ## Phase 04.10 implementation addendum (scoped Participant continuation)
@@ -78,7 +78,7 @@ Phase 04.3 extends the private Business routes with `fundingTargetBdt`, `funding
 
 Phase 04.2 extends the existing owner-only Business routes with nullable `businessModelSummary`, `marketCompetitionSummary`, `teamCapabilitySummary`, `tractionValidationSummary` and `wizardResumeStep`. Response projections also expose derived `populatedGroups`. Content and checkpoint share the draft revision. The current owner-approved wizard order places Funding & Requirements at step 5 and Traction & Customer Validation at step 6; this is a presentation/checkpoint order and does not change API field or authorization boundaries. The exact allowlist and checkpoint values are in the [approved contract](phases/PHASE_04_2_CONTRACT_PROPOSAL.md).
 
-Phase 04.1 implementation details: list defaults to 20 and accepts a limit of 1–50 and the previous page's opaque cursor. Ordering is newest creation first, then public UUID. Summary includes a bounded preview of three most recently updated drafts, independent of list pagination. Draft revision is an integer in the response and a quoted integer in If-Match. A retry with the same operation key and normalized create payload returns 200 and the same Business ID with its current projection. A changed payload returns 409 IDEMPOTENCY_CONFLICT.
+Phase 04.1 implementation details: list defaults to 20 and accepts a limit of 1â€“50 and the previous page's opaque cursor. Ordering is newest creation first, then public UUID. Summary includes a bounded preview of three most recently updated drafts, independent of list pagination. Draft revision is an integer in the response and a quoted integer in If-Match. A retry with the same operation key and normalized create payload returns 200 and the same Business ID with its current projection. A changed payload returns 409 IDEMPOTENCY_CONFLICT.
 
 Clients call only the Node.js + Express.js backend. Neither client connects to MySQL or object storage directly. Mobile participant and Web Admin authentication domains are separate. All authorization, effective permissions, disclosure/NDA/tier gates, state transitions, calculations and data minimisation occur server-side.
 
@@ -278,6 +278,7 @@ All profiles also return 400, 401, 423, 429 and safe 5xx where applicable. Prote
 | API-E-039 | POST `/businesses/{businessId}/permission-grants` | Mobile | Owning Founder | Grant explicit resource/action | C | PA CND | BE-ROL-011, BE-BIZ-014 | E074 |
 | API-E-040 | POST `/businesses/{businessId}/permission-grants/{grantId}/revoke` | Mobile | Owning Founder | Revoke grant | D | PA CND | BE-BIZ-017, BE-SEC-011 | E074 |
 | API-E-041 | GET `/businesses/{businessId}/effective-permissions` | Mobile | Current member, self only | Current effective permission view | R | PA CND | BE-ROL-011, BE-BIZ-013 | E071..E074 |
+
 | API-E-042 | GET `/businesses/{businessId}/workspace` | Mobile | Current member + grants | Minimized workspace | R | PA CND | BE-BIZ-015 | E071,E074,E075 |
 | API-E-043 | POST `/businesses/{businessId}/tasks` | Mobile | Exact create-task grant | Create task | C | PA CND | BE-BIZ-016 | E075 |
 | API-E-044 | PATCH `/businesses/{businessId}/tasks/{taskId}` | Mobile | Exact task action grant | Update/assign/manage task | W | PA CND | BE-BIZ-016/017 | E075,E074 |
@@ -352,6 +353,17 @@ All profiles also return 400, 401, 423, 429 and safe 5xx where applicable. Prote
 | API-E-113 | GET `/deals` | Mobile | Founder/Investor/Professional counterparty core; exact current delegate only with MP1/MP2 | Authorized paginated My Deals summaries/search | L | R1 party core; delegated mode PA | BE-DSH-001/002, BE-DLR-004/008 | E040 core; E071/E076 only after MP1/MP2 |
 
 No Admin conversation-list, conversation-detail, message-read or message-search endpoint exists.
+
+### Phase 05.1 scoped Business Discovery contract
+
+**Status:** Participant implementation scope authorized for the existing `API-E-028` and `API-E-029` paths. This does not authorize matching, public access to private Business fields, or Admin publication/moderation changes.
+
+- `GET /api/v1/discovery/businesses` requires an authenticated active Investor or Skilled Professional role. Founders use the later counterparty-discovery scope. The endpoint returns only a different owner's Business when `businesses.status='published'`, the latest submission is approved, its content revision equals the published Business revision, the projection version is `business-teaser-v1`, and the owning account is active. Draft, pending, rejected, approved-but-unpublished, unpublished, suspended-owner, own-account and malformed-snapshot rows are excluded or fail closed.
+- Query keys are `q` (case-insensitive normalized substring, maximum 120 Unicode code points), `industry` (published catalogue code or label), `stage` (published stage code or label), `location` (case-insensitive substring), `sort` (`recent` default or `name`), `limit` (1â€“50, default 20), and `cursor` (opaque, search-bound). Unknown/repeated parameters, unsupported sort values, changed filter/sort/page-size cursors and malformed values return 400. Empty `q` returns the full authorized filtered set.
+- Search examines only the immutable Stage 1 snapshot fields `businessName`, `description`, `industry`/`industryLabel`, `businessStage`/`stageLabel`, and `location`. Filters are restricted to industry, stage and location, which are already present in the teaser. Funding, budget, risk, availability, compensation, skills, investment modes, readiness and verification tier are not search/filter inputs. No relevance or match-score sort is provided.
+- `sort=recent` orders by the approved snapshot's immutable submission timestamp descending, then public Business ID ascending; no unapproved `published_at` column is assumed. `sort=name` orders normalized teaser Business name then public ID. Pages use keyset cursors, maximum 50 rows, and return the current cursor, next cursor, limit and filtered authorized `totalCount` in the normal `data`/`page`/`meta.requestId` envelope.
+- Each result/detail contains only the verified `business-teaser-v1` projection, `projectionVersion` and `disclosureStage: 1`. Readiness, private demand, financial intent, documents, owner contact and fabricated verification badges are excluded. A missing/inaccessible item returns 404. Responses are private and no-store.
+- The current Participant schema has no Admin listing suspension field. The endpoint does not reference candidate Admin columns. Publication remains unavailable through the Founder API (`REVIEW_UNAVAILABLE`); the query is exercised only with synthetic published fixtures on isolated test schemas until genuine publication/moderation integration is approved.
 
 ### 15.2 Endpoint-specific schema annex
 
@@ -774,4 +786,25 @@ This is API Contract Edition 0.3-DRAFT. It proposes 113 endpoints and does not a
 
 API-CONTRACT-DOC5-0.3-DRAFT-END-MARKER
 
+### Phase 05.2 approved Participant matching addendum (DEC-015)
+
+`GET /api/v1/matches` accepts only `limit` (1..20) and an actor/role/profile/consent/projection/candidate-set-bound opaque cursor for Investor and Professional roles. Founder requests require an owned `businessId`; Founder counterparty discovery remains locked for Phase 05.3. `GET /api/v1/matches/:businessPublicId` rechecks current role, consent, publication, revision and candidate eligibility and returns a generic 404 when the Business is outside the authorized result set. Both use private/no-store responses, return no total candidate count, and expose no raw factor values, weights, contributions or provenance. Pages are globally ranked within a bounded eligible candidate scope; over-limit candidate sets fail closed rather than truncate.
+
+`GET /api/v1/matches/consents` reads the active role's purpose-specific consent and exact disclosure version. `PUT` requires `confirm: true`, the current disclosure version, and the role-matched purpose; Founder Business grants also require an owned, approved, explicitly published current submission revision. `DELETE` appends a withdrawal event. Business consent is scoped to submission, content revision and lifecycle revision; content changes, unpublication, resubmission or a new publication cycle require a fresh Founder opt-in. Profile consent is role-specific and revocable. Consent events and projections are append-only/immutable; no general audit-log integration or retention policy is enabled.
+
+Approved weights, formulas, 70% evidence threshold, complete primary-factor requirement, grades and ranking are defined in DEC-015. The owner conditionally approved the field matrix and consent model for Participant implementation. Production matching is hard fail-closed: only isolated test processes with `NODE_ENV=test`, an explicitly synthetic QA schema name, and `MATCHING_TEST_FIXTURES=true` can exercise projection-backed results. Production source keeps this mode disabled. Genuine Admin review, publication, moderation/suspension and revocation integration remains external and must be integrated and authorized before any production disclosure. `business-teaser-v1` is unchanged. Investor/Professional recommendations are implemented; Founder counterparty discovery remains Phase 05.3-gated.
+
 **END OF DOCUMENT - API_Contract.md**
+
+
+### Phase 05.3 scoped Participant contract (DEC-018 owner approval 2026-12-14)
+
+New purpose-specific `participant_discoverability_consent_events` are append-only and default OFF. `general_discovery` controls Founder browse/detail; `match_candidate` independently controls Founder-ranked candidate inclusion. Both are required for ranking, but general consent alone permits browse/detail. Existing `profile_investor` / `profile_professional` matching consent retains its Phase 05.2 meaning (receiving own Business recommendations) and is not rewritten or invalidated.
+
+Founder endpoints require active Founder role and an owned selected Business whose latest submission is genuinely Admin-approved, explicitly published by its owner, and current under lifecycle/content revision and matching projection. Production requests fail closed while the external Admin integration is unavailable; synthetic fixture mode remains isolated-test-only. General browsing does not require the Business's ranked-match consent. Ranked candidates additionally require the selected Business's existing purpose-specific matching grant and target's current `general_discovery` plus `match_candidate` grants.
+
+`GET /api/v1/discovery/participants` accepts only `businessId`, `role` (`investor|professional`), bounded `q`, approved `industry` / `skill` facets, `sort=name`, bounded `limit`, and a signed scope-bound cursor. Only the approved field matrix in the Phase 05.3 MPS addendum is selected, searched, filtered or returned. Detail is read-only and rechecks current discovery consent. Responses expose no total counts or restricted/private values and use `private, no-store`.
+
+`GET/PUT/DELETE /api/v1/me/discoverability/consents` reports and appends independent `general_discovery` and `match_candidate` events for the active Investor/Professional role. `GET /api/v1/me/discoverability/preview` returns only the same field matrix as the public projection.
+
+`GET /api/v1/saved-items` lists private role-owned bookmarks without total counts. `PUT /api/v1/saved-items` idempotently saves either a visible `business` for Investor/Professional or a currently discoverable Investor/Professional under an eligible Founder Business. `DELETE /api/v1/saved-items/:bookmarkId` removes only the owner's saved row; Founder removal verifies the original Business context but does not require that Business or target to remain eligible. Unavailable targets return an opaque unavailable state. Bookmarks do not grant access. All list/detail/save actions recheck current authorization and eligibility; production routes fail closed until required publication/moderation dependencies are present.

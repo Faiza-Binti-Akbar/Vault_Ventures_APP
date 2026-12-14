@@ -3,6 +3,7 @@ const {ApiError}=require('../../../middleware/api-error');
 const {project}=require('./projection');
 const {eligibility}=require('./validation');
 const repository=require('./repository');
+const matchingProjection=require('../../matching/projection');
 const hash=(value)=>createHash('sha256').update(value).digest('hex');
 async function inspect(db,owner,business) { return eligibility(business,...await repository.context(db,owner,business)); }
 async function transition(req,db,owner,business,action) {
@@ -22,6 +23,7 @@ async function transition(req,db,owner,business,action) {
     if(!validation.eligible) throw new ApiError(422,'PUBLICATION_INELIGIBLE','Complete required Business information and verify email.',validation.blockers);
     const snapshot=JSON.stringify(project(business));
     const [insert]=await db.execute(`INSERT INTO business_submissions(public_id,business_id,content_revision,projection_version,snapshot_json,snapshot_sha256) VALUES(?,?,?,'business-teaser-v1',?,?)`,[randomUUID(),business.internalId,business.contentRevision,snapshot,hash(snapshot)]);
+    if (await matchingProjection.schemaReady(db)) await matchingProjection.createForSubmission(db,business,insert.insertId);
     submissionId=insert.insertId;
   } else if(action==='withdraw') {
     const [[pending]]=await db.execute("SELECT id FROM business_submissions WHERE business_id=? AND status='pending_review' ORDER BY id DESC LIMIT 1 FOR UPDATE",[business.internalId]);
