@@ -200,6 +200,10 @@ function mount(router, operation, findBusiness) {
     if (Number(rate.count) >= rateLimit() && !prior) throw fail(429, 'FILE_RATE_LIMITED', 'Wait before changing more files.');
     if (!prior && version !== `"${business.revision}"`) throw fail(409, 'STALE_VERSION', 'This Business changed. Reload it before retrying.');
     const input = uploading ? lifecycle.prepared.input : null;
+    if (input && pdf) {
+      const requiredStage = slot === 'pitch-deck' ? 'stage_3' : slot === 'business-plan' ? 'stage_4' : null;
+      if (!requiredStage || input.stage !== requiredStage) throw fail(400, 'INVALID_FILE', 'Document category and protected disclosure stage must match.');
+    }
     const fingerprint = digest(JSON.stringify([slot, version, input && digest(input.body), input?.filename, input?.mimeType, input?.stage]));
     if (prior) {
       if (prior.fingerprint !== fingerprint) throw fail(409, 'IDEMPOTENCY_CONFLICT', 'The key already belongs to a different file mutation.');
@@ -266,4 +270,4 @@ function mount(router, operation, findBusiness) {
   require('./documents/routes').mount(router,operation,findBusiness,{local,pdfAllowed,directory,prepareUpload,limited,rateLimit});
 }
 
-module.exports = { mount, addLogos, metrics: () => ({ activeIntakes }) };
+module.exports = { mount, addLogos, metrics: () => ({ activeIntakes }), directory, pdfAllowed };

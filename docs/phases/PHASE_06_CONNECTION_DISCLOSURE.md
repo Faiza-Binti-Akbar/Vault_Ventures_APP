@@ -179,3 +179,8 @@ Owner reviews this phase on a physical mobile device against the checklist and a
 - `CON-003`
 - `CON-004`
 - `CON-005`
+
+
+## Phase 06.5 implementation contract ? 2026-12-17
+
+Participant document access reuses Phase 04 Business file entities and immutable versions: Pitch Deck is Stage 3; Business Plan is Stage 4, which preserves separately valid lower-stage access. Viewer requests dynamically recheck exact Connection, role, publication/projection, Stage 2 grant, bilateral exact-version NDA, verification tier and current entitlement. Historical versions are never exposed through viewer routes. Owner history is bounded and records authorized request evidence without claiming confirmed delivery. See the Phase 06.5 implementation report for verification and production blockers.

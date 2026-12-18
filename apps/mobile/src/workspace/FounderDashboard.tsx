@@ -10,6 +10,7 @@ import { getMatches, type MatchPage, type MatchResult } from '../services/matchi
 import type { BusinessListItem } from '../services/businessApi';
 import { businessStatusLabel } from '../services/businessPresentation';
 import { readinessLabel } from '../services/readinessApi';
+import { DashboardRelationships } from './DashboardRelationships';
 
 export function FounderDashboard({ profile, tier }: { profile: ParticipantProfile; tier: number; emailVerified: boolean }) {
   const { authenticatedFetch } = useAuth();
@@ -22,35 +23,34 @@ export function FounderDashboard({ profile, tier }: { profile: ParticipantProfil
         <View style={styles.greetingCopy}>
           <Text style={styles.role}>FOUNDER WORKSPACE</Text>
           <Text accessibilityRole="header" style={styles.title}>Good morning{name ? `, ${name}` : ''}</Text>
-          <Text style={styles.sub}>Your venture desk, at a glance.</Text>
+          <Text style={styles.sub}>Your venture, review queue and next action.</Text>
         </View>
+      </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Select active Business. Current: ${business?.businessName || 'none selected'}`} onPress={selectBusiness} style={styles.selector}>
-          <Text style={styles.selectorCaption}>ACTIVE BUSINESS</Text>
-          <Text numberOfLines={2} style={styles.selectorName}>{business?.businessName || (businessState === 'empty' ? 'Create your first' : 'Choose a Business')}</Text>
+          <View style={styles.selectorCopy}><Text style={styles.selectorCaption}>ACTIVE BUSINESS</Text>
+            <Text numberOfLines={1} style={styles.selectorName}>{business?.businessName || (businessState === 'empty' ? 'Create your first' : businessState === 'loading' ? 'Loading Businesses' : 'Choose a Business')}</Text></View>
           <View style={styles.selectorIcon}><DashboardIcon name="chevron" color={colors.accent} /></View>
         </Pressable>
-      </View>
       <View style={styles.hero}>
-        <View style={styles.heroHead}><Text style={styles.heroTitle}>Venture overview</Text>
+        <View style={styles.heroHead}><View><Text style={styles.heroEyebrow}>BUSINESS OVERVIEW</Text><Text style={styles.heroTitle}>{business?.businessName || 'Your venture'}</Text></View>
           {business ? <Text style={styles.heroStatus}>{businessStatusLabel[business.status] ?? 'Status unavailable'}</Text> : null}</View>
         {summary ? <View style={styles.metrics}>
           <Metric label="Owned Businesses" value={String(summary.totalBusinesses)} />
           <Metric label="In review" value={String(summary.pendingBusinesses)} />
           <Metric label="Published" value={String(summary.publishedBusinesses)} />
         </View> : <Text style={styles.heroHint}>{businessState === 'loading' ? 'Loading your businesses…' : 'Business totals are unavailable.'}</Text>}
-        {business ? <View style={styles.heroBottom}>
-          <Text style={styles.heroHint}>{business.industryLabel || 'Industry not set'}{business.stageLabel ? ` · ${business.stageLabel}` : ''}</Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/businesses', params: { id: business.id, ...(!['pending_review', 'published'].includes(business.status) ? { mode: 'edit' } : {}) } })} style={styles.inlineAction}>
-            <Text style={styles.inlineActionText}>{business.status === 'published' ? 'Manage Business' : 'Continue Business'} </Text><DashboardIcon name="chevron" color={colors.white} />
-          </Pressable>
-        </View> : null}
+        {business ? <Text style={styles.heroHint}>{business.industryLabel || 'Industry not set'}{business.stageLabel ? ` · ${business.stageLabel}` : ''}</Text> : null}
+        <View style={styles.heroBottom}>
+          <View style={styles.heroActionCopy}><Text style={styles.heroActionLabel}>NEXT ACTION</Text><Text numberOfLines={1} style={styles.heroActionTitle}>{nextStep(business?.status)}</Text><Text numberOfLines={1} style={styles.heroHint}>{business?.readiness?.recommendation || nextDetail(business?.status)}</Text></View>
+          {business ? <Pressable accessibilityRole="button" accessibilityLabel={`Continue: ${nextStep(business.status)}`} onPress={() => router.push({ pathname: business.status === 'published' ? '/readiness' : '/businesses', params: { id: business.id, ...(business.status === 'published' ? {} : !['pending_review', 'published'].includes(business.status) ? { mode: 'edit' } : {}) } })} style={styles.nextButton}><Text style={styles.nextButtonText}>{business.status === 'published' ? 'Readiness' : business.status === 'pending_review' ? 'View status' : 'Continue'}</Text><DashboardIcon name="chevron" color={colors.white} /></Pressable> : <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/businesses', params: { mode: 'new' } })} style={styles.nextButton}><Text style={styles.nextButtonText}>Create Business</Text></Pressable>}
+        </View>
       </View>
-      <SectionTitle title="Recommended Investors" action={business?.status === 'published' ? 'Manage consent' : undefined}
-        onPress={() => business && router.push({ pathname: '/matches', params: { businessId: business.id } })} />
-      <RecommendationSection fetcher={authenticatedFetch} business={business} role="investor" />
-      <SectionTitle title="Recommended Skilled Professionals" action={business?.status === 'published' ? 'Manage consent' : undefined}
-        onPress={() => business && router.push({ pathname: '/matches', params: { businessId: business.id } })} />
-      <RecommendationSection fetcher={authenticatedFetch} business={business} role="professional" />
+      <View style={styles.actionRail} accessibilityLabel="Active Business shortcuts">
+        <ActionLink icon="folder" title="Documents" disabled={!business} onPress={() => business && router.push({ pathname: '/businesses', params: { id: business.id } })} />
+        <ActionLink icon="search" title="Discover people" disabled={!business || business.status !== 'published'} onPress={() => business?.status === 'published' && router.push({ pathname: '/discovery/participants', params: { businessId: business.id } })} />
+        <ActionLink icon="plus" title="New Business" onPress={() => router.push({ pathname: '/businesses', params: { mode: 'new' } })} />
+      </View>
+      <DashboardRelationships role="founder" businessId={business?.id} />
       <SectionTitle title="My Businesses" action="View all" onPress={() => router.push('/businesses')} />
       <View style={styles.card}>
         {businessState === 'loading' ? <Loading label="Loading Businesses" /> : null}
@@ -63,19 +63,12 @@ export function FounderDashboard({ profile, tier }: { profile: ParticipantProfil
           <View style={styles.businessState}><Text style={styles.stateLabel}>{businessStatusLabel[item.status] ?? 'Status unavailable'}</Text><Text style={styles.readinessLabel}>{readinessLabel(item.readiness)}</Text></View>
         </Pressable>) : null}
       </View>
-      <SectionTitle title="Next step" />
-      <View style={[styles.card, styles.nextCard]}>
-        <View style={styles.nextIcon}><DashboardIcon name="shield" color={colors.accent} /></View>
-        <View style={styles.nextCopy}><Text style={styles.cardTitle}>{nextStep(business?.status)}</Text><Text style={styles.muted}>{business?.readiness?.recommendation || nextDetail(business?.status)}</Text></View>
-        {business ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/businesses', params: { id: business.id, ...(!['pending_review', 'published'].includes(business.status) ? { mode: 'edit' } : {}) } })} style={styles.touch}><DashboardIcon name="chevron" color={colors.accent} /></Pressable> : null}
-      </View>
-      <SectionTitle title="Business actions" />
-      <View style={styles.actions}>
-        <QuickAction icon="plus" title="Create Business" detail="Start a new venture" onPress={() => router.push({ pathname: '/businesses', params: { mode: 'new' } })} />
-        <QuickAction icon="briefcase" title="My Businesses" detail="Manage your ventures" onPress={() => router.push('/businesses')} />
-        <QuickAction icon="chart" title="Readiness" detail="Review assessment" disabled={!business} onPress={() => business && router.push({ pathname: '/readiness', params: { id: business.id } })} />
-        <QuickAction icon="search" title="Discover people" detail="Published Business · eligibility checked securely" disabled={!business || business.status !== 'published'} onPress={() => business?.status === 'published' && router.push({ pathname: '/discovery/participants', params: { businessId: business.id } })} />
-      </View>
+      <SectionTitle title="Recommended Investors" action={business?.status === 'published' ? 'Manage consent' : undefined}
+        onPress={() => business && router.push({ pathname: '/matches', params: { businessId: business.id } })} />
+      <RecommendationSection fetcher={authenticatedFetch} business={business} role="investor" />
+      <SectionTitle title="Recommended Skilled Professionals" action={business?.status === 'published' ? 'Manage consent' : undefined}
+        onPress={() => business && router.push({ pathname: '/matches', params: { businessId: business.id } })} />
+      <RecommendationSection fetcher={authenticatedFetch} business={business} role="professional" />
       <SectionTitle title="Saved for this Business" action={business ? 'View saved' : undefined}
         onPress={() => business && router.push({ pathname: '/saved-items', params: { businessId: business.id } })} />
       <SavedCounterparties state={state} business={business} />
@@ -126,7 +119,7 @@ function Metric({ label, value }: { label: string; value: string }) { return <Vi
 function SectionTitle({ title, action, onPress }: { title: string; action?: string; onPress?(): void }) { return <View style={styles.sectionHead}><Text style={styles.sectionTitle}>{title}</Text>{action && onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.sectionLink}><Text style={styles.sectionLinkText}>{action}</Text></Pressable> : null}</View>; }
 function Loading({ label }: { label: string }) { return <View style={styles.loading}><ActivityIndicator color={colors.accent} /><Text style={styles.muted}>{label}</Text></View>; }
 function Unavailable({ title, detail, action, onPress }: { title: string; detail: string; action?: string; onPress?(): void }) { return <View style={styles.unavailable}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.muted}>{detail}</Text>{action && onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.secondaryAction}><Text style={styles.actionText}>{action}</Text></Pressable> : null}</View>; }
-function QuickAction({ icon, title, detail, onPress, disabled }: { icon: 'plus'|'briefcase'|'chart'|'search'; title: string; detail: string; onPress(): void; disabled?: boolean }) { return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.quickAction, disabled && styles.disabled]}><View style={styles.quickIcon}><DashboardIcon name={icon} color={colors.accent} /></View><View style={styles.quickCopy}><Text style={styles.quickTitle}>{title}</Text><Text style={styles.muted}>{detail}</Text></View></Pressable>; }
+function ActionLink({ icon, title, onPress, disabled }: { icon: 'plus'|'search'|'folder'; title: string; onPress(): void; disabled?: boolean }) { return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.actionLink, disabled && styles.disabled]}><DashboardIcon name={icon} color={disabled ? colors.inkMuted : colors.accent} /><Text style={styles.actionLinkText}>{title}</Text></Pressable>; }
 function nextStep(status?: BusinessListItem['status']) { return !status ? 'Select or create a Business' : status === 'published' ? 'Review the latest readiness assessment' : status === 'pending_review' ? 'Your Business is under review' : status === 'approved' ? 'Review publication status' : status === 'rejected' ? 'Review feedback and update your Business' : 'Complete the Business profile and review readiness'; }
 function nextDetail(status?: BusinessListItem['status']) { return !status ? 'Your Business data will appear after selection.' : status === 'published' ? 'Recommendation access still checks the current approved revision and required consents.' : status === 'pending_review' ? 'Counterparty discovery stays unavailable while approval is pending.' : 'Draft Businesses are private and are not included in counterparty discovery.'; }
 function SavedCounterparties({ state, business }: { state: DashboardRenderState; business?: BusinessListItem }) {
@@ -142,25 +135,28 @@ function SavedCounterparties({ state, business }: { state: DashboardRenderState;
 }
 
 const styles = StyleSheet.create({
-  greeting: { flexDirection: 'row', alignItems: 'center', gap: spacing.small },
-  greetingCopy: { flex: 1, minWidth: 0, gap: spacing.xsmall },
+  greeting: { gap: spacing.small },
+  greetingCopy: { minWidth: 0, gap: spacing.xsmall },
   role: { color: colors.accent, fontSize: typography.caption, fontWeight: '800', letterSpacing: 1.1 },
   title: { color: colors.ink, fontSize: 25, lineHeight: 31, fontWeight: '800', letterSpacing: -0.5 },
   sub: { color: colors.inkMuted, fontSize: typography.body },
-  selector: { width: 146, minHeight: 74, padding: spacing.small, paddingRight: 27, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium, backgroundColor: colors.surface, position: 'relative' },
+  selector: { width: '100%', minHeight: 58, paddingHorizontal: spacing.medium, paddingVertical: spacing.small, flexDirection: 'row', alignItems: 'center', gap: spacing.small, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.medium, backgroundColor: colors.surface },
+  selectorCopy: { flex: 1, gap: 1 },
   selectorCaption: { color: colors.inkMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
-  selectorName: { color: colors.ink, fontSize: typography.caption, lineHeight: 18, fontWeight: '700', marginTop: 3 },
-  selectorIcon: { position: 'absolute', right: 6, top: 25 },
+  selectorName: { color: colors.ink, fontSize: typography.body, lineHeight: 21, fontWeight: '700' },
+  selectorIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   hero: { backgroundColor: colors.accentStrong, borderRadius: radius.large, padding: spacing.large, gap: spacing.medium, overflow: 'hidden' },
-  heroHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroTitle: { color: colors.white, fontSize: typography.bodyLarge, fontWeight: '700' },
+  heroHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.small },
+  heroEyebrow: { color: colors.whiteMuted, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  heroTitle: { color: colors.white, fontSize: 21, lineHeight: 26, fontWeight: '800', letterSpacing: -0.35 },
   heroStatus: { color: colors.highlight, fontSize: typography.caption, fontWeight: '700', textTransform: 'capitalize' },
   heroHint: { color: colors.whiteMuted, fontSize: typography.caption },
   metrics: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.whiteBorder, paddingTop: spacing.medium },
   metric: { flex: 1 }, metricValue: { color: colors.white, fontSize: 20, fontWeight: '800' }, metricLabel: { color: colors.whiteMuted, fontSize: 11, lineHeight: 15 },
   heroBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.whiteBorder, paddingTop: spacing.small, gap: spacing.small },
+  heroActionCopy: { flex: 1, gap: 2 }, heroActionLabel: { color: colors.highlight, fontSize: 10, fontWeight: '800', letterSpacing: 0.7 }, heroActionTitle: { color: colors.white, fontSize: typography.caption, fontWeight: '700' },
   inlineAction: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 2 }, inlineActionText: { color: colors.white, fontSize: typography.caption, fontWeight: '700' },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.medium },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.small },
   sectionTitle: { color: colors.ink, fontSize: typography.bodyLarge, fontWeight: '700', letterSpacing: -0.2 }, sectionLink: { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.xsmall }, sectionLinkText: { color: colors.accent, fontSize: typography.caption, fontWeight: '700' },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium, padding: spacing.medium, gap: spacing.small },
   businessRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: spacing.small, paddingVertical: spacing.xsmall },
@@ -170,8 +166,12 @@ const styles = StyleSheet.create({
   businessState: { alignItems: 'flex-end', gap: 3 }, stateLabel: { color: colors.accentStrong, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' }, readinessLabel: { color: colors.inkMuted, fontSize: 11 },
   secondaryAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.small },
   actionText: { color: colors.accentStrong, fontSize: typography.caption, fontWeight: '700' }, counter: { color: colors.inkMuted, fontSize: 11 },
-  nextCard: { flexDirection: 'row', alignItems: 'center' }, nextIcon: { width: 40, height: 40, borderRadius: radius.small, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }, nextCopy: { flex: 1, gap: 2 }, cardTitle: { color: colors.ink, fontSize: typography.body, fontWeight: '700' }, touch: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small }, quickAction: { width: '48%', flexGrow: 1, minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: spacing.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium, padding: spacing.small }, quickIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.accentSoft, justifyContent: 'center', alignItems: 'center' }, quickCopy: { flex: 1 }, quickTitle: { color: colors.ink, fontSize: typography.caption, fontWeight: '700' }, disabled: { opacity: 0.52 },
+  nextButton: { minHeight: 44, paddingHorizontal: spacing.medium, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xsmall, borderRadius: radius.small, backgroundColor: colors.accentStrong },
+  nextButtonText: { color: colors.white, fontSize: typography.caption, fontWeight: '800' },
+  cardTitle: { color: colors.ink, fontSize: typography.body, fontWeight: '700' },
+  actionRail: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xsmall, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: spacing.small },
+  actionLink: { minHeight: 44, paddingHorizontal: spacing.xsmall, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  actionLinkText: { color: colors.accentStrong, fontSize: 11, fontWeight: '700' }, disabled: { opacity: 0.52 },
   unavailable: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium, padding: spacing.medium, gap: spacing.xsmall }, loading: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.small }, sectionHint: { color: colors.inkMuted, fontSize: 11, lineHeight: 16 },
   profileHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.small }, profileCopy: { flex: 1, gap: 2 },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim }, modal: { maxHeight: '80%', backgroundColor: colors.canvas, borderTopLeftRadius: radius.large, borderTopRightRadius: radius.large, padding: spacing.large, gap: spacing.medium }, modalHead: { minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, selectedBusiness: { backgroundColor: colors.accentSoft, borderRadius: radius.small }, createBusiness: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.small, paddingHorizontal: spacing.small },

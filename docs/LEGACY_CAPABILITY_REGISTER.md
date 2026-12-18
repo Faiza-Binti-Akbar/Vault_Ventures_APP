@@ -1,5 +1,9 @@
 # Legacy Capability Register
 
+## Phase 06.5 current implementation evidence — 2026-12-17
+
+Participant protected documents now reuse Phase 04 Business evidence, file storage and immutable versions. Pitch Deck classification is fixed to Stage 3 and Business Plan to Stage 4; authenticated viewer requests re-evaluate current role-scoped Connection, eligible publication/projection, Stage 2 grant, bilateral exact-version NDA, tier and disclosure entitlement. Safe category-only locked responses, active-version-only delivery, fail-closed immutable viewer request evidence and bounded Founder history are implemented and covered by focused isolated integration assertions. D09 remains **P**, not E: genuine production Admin/publication and verification-history integration, approved production NDA content/authority, and OD-05 production storage/scanning/delivery/retention policy remain blockers. No legacy capability was removed; this is local Participant implementation evidence, not production certification.
+
 ## Phase 04.10A scoped C1–C3 approval and implemented closure
 
 Owner approval of C1/C2/C3 design boundaries is recorded in the Decision Register and consolidated Phase 04.10A report. C1 restores private optional `micro`/`large_standard` preferences with per-mode nonbinding proposals and consistency/revision/privacy protection; B16–B18 B→E. C2 implements a versioned synthetic local-only multi-PDF collection; B21 remains P until production storage/scanning/retention acceptance. C3 implements exact private source preview with no provider call or fabricated consent; AI generation A01–A05 remains blocked. **Current fixed coverage: E29/P4/M0/I3/B4 = 29/40 core (72.5%), 29/52 ecosystem (55.8%); L12 unchanged.** All 88 IDs remain. No full-product or production readiness claim is made. Older measurements below are historical.
@@ -72,7 +76,7 @@ Statuses: E = equivalent/improved source-supported implementation; P = partial; 
 | D06 | Mutual interest/connections | L | Phase 06: party-scoped persistence, concurrency, clear state | L11 |
 | D07 | Bilateral NDA | L | Phase 06: approved text, separate acceptance, tier controls | L11/template decision |
 | D08 | Founder Stage 4 confirmation | L | Phase 06: explicit authorized per-counterparty action | L11 |
-| D09 | Stage-scoped documents | L | Phase 06/OD-05: actual authorization and access audit; metadata tags never suffice | L7/L11 |
+| D09 | Stage-scoped documents | P | Phase 06.5: exact Stage 3 Pitch Deck / Stage 4 Business Plan authorization, immutable active versions, fail-closed viewer request history | Local isolated verification passed; production Admin/publication, verification-history, approved NDA authority and OD-05 remain blocked |
 | D10 | Connection-to-Deal | L | Phase 08, Faiza interface: valid parties/context only; no auto agreement | L15 |
 | D11 | Business-linked finance reads | L | Phase 09: scoped exact simulated financial records and reporting | L15 |
 | D12 | Reputation/notifications context | L | Phase 10: actual authorized events and redacted projections | L13 |

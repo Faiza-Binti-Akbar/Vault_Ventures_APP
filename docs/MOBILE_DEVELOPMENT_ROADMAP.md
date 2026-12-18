@@ -31,7 +31,7 @@ Allowed labels are NOT STARTED, PARTIALLY IMPLEMENTED, IMPLEMENTED — VERIFICAT
 | 03 | [Home, Dashboard & Navigation](phases/PHASE_03_HOME_DASHBOARD.md) | PARTIALLY IMPLEMENTED | 01, 02 | Alvi | No recorded acceptance |
 | 04 | [Business & Opportunity Management](phases/PHASE_04_BUSINESS_MANAGEMENT.md) | NOT STARTED | 01, 02, 03 | Alvi | No recorded acceptance |
 | 05 | [Discovery & AI Matching](phases/PHASE_05_DISCOVERY_AI_MATCHING.md) | NOT STARTED | 02, 03, 04 | Alvi | No recorded acceptance |
-| 06 | [Connections, Applications & Staged Disclosure](phases/PHASE_06_CONNECTION_DISCLOSURE.md) | NOT STARTED | 02, 04, 05 | Alvi | No recorded acceptance |
+| 06 | [Connections, Applications & Staged Disclosure](phases/PHASE_06_CONNECTION_DISCLOSURE.md) | IN PROGRESS | 02, 04, 05 | Phase 06.1/06.2 conditionally accepted; Phase 06.3 implementation complete for owner review, production fail-closed and device verification outstanding |
 | 07 | [Business Team, Hiring & Permission Management](phases/PHASE_07_TEAM_PERMISSIONS.md) | NOT STARTED | 02, 04, 06 | Alvi | No recorded acceptance |
 | 08 | [Deal & Investment Management](phases/PHASE_08_DEAL_INVESTMENT.md) | NOT STARTED | 06, 07 | Faiza | No recorded acceptance |
 | 09 | [Finance, Funding & Portfolio](phases/PHASE_09_FINANCE_PORTFOLIO.md) | NOT STARTED | 08 | Alvi | No recorded acceptance |
@@ -70,3 +70,7 @@ Each phase gives API, DB and test catalogue references and a mobile row index. S
 ## Coverage and next assignment
 
 This index maps feature families and Appendix J entries, with cross-cutting and related module scopes attached to named phases. It is a planning trace, not a per-row approval or implementation audit. At phase entry reconcile each source row and variant against the current Decision Register and record explicit exclusions, duplicate references and unresolved requirements. Start with an owner-assigned Phase 00 re-baseline of the existing shell and design system. Reuse verified work and finish that phase’s design and device acceptance before proceeding.
+
+## Phase 06.4A bounded delivery scope - 2026-12-17
+
+Phase 06.4A delivers the NDA version/request/acceptance evidence foundation and minimal Founder/viewer screens in parallel. It reuses Phase 06 Connection Detail, central theme, exact active-role auth, Stage 2 provenance and `legal_document_versions`. Production text/approval and ordinary-development activation remain unavailable. Stage 3/4 authorization, advanced projections, protected document delivery and Phase 06.4B/06.4C are expressly deferred until separate owner assignment.

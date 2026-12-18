@@ -48,6 +48,24 @@ async function loadMigrations(directory = MIGRATIONS_DIRECTORY) {
   );
 }
 
+function splitMigrationStatements(sql) {
+  let delimiter = ';'; let pending = ''; const statements = [];
+  for (const line of sql.split(/\r?\n/)) {
+    const directive = line.match(/^\s*DELIMITER\s+(\S+)\s*$/i);
+    if (directive) { delimiter = directive[1]; continue; }
+    pending += `${line}\n`;
+    let boundary = pending.indexOf(delimiter);
+    while (boundary !== -1) {
+      const statement = pending.slice(0, boundary).trim();
+      if (statement) statements.push(statement);
+      pending = pending.slice(boundary + delimiter.length);
+      boundary = pending.indexOf(delimiter);
+    }
+  }
+  if (pending.trim()) statements.push(pending.trim());
+  return statements;
+}
+
 async function runMigrations({ connection, migrations, includeDemoCatalog = false, log = console.log }) {
   await connection.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -83,7 +101,7 @@ async function runMigrations({ connection, migrations, includeDemoCatalog = fals
 
       // MySQL DDL can cause implicit commits. History is recorded only after the
       // complete trusted migration file succeeds; a partial failure requires review.
-      await connection.query(migration.sql);
+      for (const statement of splitMigrationStatements(migration.sql)) await connection.query(statement);
       await connection.execute(
         'INSERT INTO schema_migrations (version, checksum) VALUES (?, ?)',
         [migration.version, migration.checksum],
@@ -124,4 +142,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { loadMigrations, runMigrations };
+module.exports = { loadMigrations, runMigrations, splitMigrationStatements };

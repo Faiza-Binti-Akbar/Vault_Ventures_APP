@@ -54,6 +54,11 @@ function SessionStack() {
         <Stack.Screen name="matches/[matchId]" />
         <Stack.Screen name="discoverability" />
         <Stack.Screen name="saved-items" />
+        <Stack.Screen name="relationships/index" />
+        <Stack.Screen name="relationships/interests/[interestId]" />
+        <Stack.Screen name="relationships/applications/[applicationId]" />
+        <Stack.Screen name="relationships/connections/[connectionId]" />
+        <Stack.Screen name="relationships/nda/[requestId]" />
         <Stack.Screen name="discovery/participants" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="edit-profile" />

@@ -23,7 +23,7 @@ export function PrimaryNavigation() {
   const destinations: Destination[] = [
     { path: '/home', title: 'Dashboard', icon: 'home' },
     { path: discoveryPath, title: 'Discover', icon: 'search' },
-    { path: '/matches', title: 'Matches', icon: 'matches' },
+    { path: '/relationships', title: 'Activity', icon: 'activity' },
     { path: '/saved-items', title: 'Saved', icon: 'bookmark' },
     { path: '/profile', title: 'Profile', icon: 'person' },
   ];
@@ -34,8 +34,9 @@ export function PrimaryNavigation() {
   return <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.safe}>
     <View style={styles.bar}>{destinations.map((item) => {
       const active = item.path === '/discovery' || item.path === '/discovery/participants'
-        ? pathname.startsWith('/discovery') : pathname === item.path;
-      return <Pressable key={item.title} accessibilityRole="tab" accessibilityState={{ selected: active }}
+        ? pathname.startsWith('/discovery') : item.path === '/relationships'
+          ? pathname === '/relationships' || pathname.startsWith('/relationships/') : pathname === item.path;
+      return <Pressable key={item.title} accessibilityRole="tab" accessibilityLabel={item.title} accessibilityState={{ selected: active }}
         onPress={() => { if (active) return; if (item.path === '/home') router.dismissTo('/home'); else router.navigate(item.path); }}
         style={({ pressed }) => [styles.item, active && styles.selected, pressed && styles.pressed]}>
         <View style={[styles.iconFrame, active && styles.selectedIcon]}><DashboardIcon name={item.icon} color={active ? colors.accentStrong : colors.inkMuted} /></View>
@@ -48,8 +49,8 @@ export function PrimaryNavigation() {
 const styles = StyleSheet.create({
   safe: { backgroundColor: colors.surface, borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
   bar: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 720, paddingHorizontal: spacing.small, gap: spacing.xsmall },
-  item: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: radius.small, paddingVertical: spacing.xsmall },
+  item: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: radius.small, paddingVertical: spacing.xsmall },
   selected: { backgroundColor: colors.accentSoft }, selectedIcon: { backgroundColor: colors.accentSoftStrong }, pressed: { opacity: 0.68 },
-  iconFrame: { minWidth: 42, minHeight: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  iconFrame: { minWidth: 42, minHeight: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   label: { color: colors.inkMuted, fontSize: typography.caption, fontWeight: '600' }, active: { color: colors.accentStrong, fontWeight: '800' },
 });

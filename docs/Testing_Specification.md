@@ -491,3 +491,8 @@ TESTING-SPEC-DOC6-0.1-DRAFT-END-MARKER
 ### Phase 05.3 focused verification addendum
 
 Use a 20–50-record isolated synthetic MariaDB schema. Required cases include independent general/match-candidate consent, existing Phase 05.2 receiving-consent preservation, public-field allowlist across search/filter/detail/match/saved results, Founder eligible Business and publication gates, DEC-015 score reuse, cross-account/role/Business bookmark isolation, idempotent duplicate saves/removes, unavailable-target opaque rows/removal, cursor stability, production fail-closed response, stale role/business requests and concurrent duplicate writes. No totals or protected metadata may leak through page boundaries or errors. Never run these migrations against the existing development database for this phase's verification.
+
+
+### Phase 06.5 focused verification evidence ? 2026-12-17
+
+The isolated Participant integration suite passed as one consolidated test on MariaDB 10.4.32 using the hardened harness and dedicated `vault_relationship_test` identity at `127.0.0.1:3307`. Document coverage included fixed classification and immutable replacement, Tier 0/missing-NDA denial, Stage 3 Pitch Deck and Stage 4 Business Plan access, Stage 3 denial of plan, wrong Business/role and stale identifier denial, revocation fallback, tier loss/restoration safeguards, explicit reevaluation/reauthorization, Stage 2 revocation, immutable request history, audit failure blocking content, fresh/upgrade migrations and concurrency. Teardown cleaned synthetic schemas; privilege inventory was unchanged. See the Phase 06.5 report for limits and checks not run.

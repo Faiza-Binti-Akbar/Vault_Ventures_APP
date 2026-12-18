@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { Notice } from '../components/Notice';
@@ -13,10 +13,10 @@ import { contentPath, fileRequest, documentRequest,getDocumentState,fileSlots, g
 import { colors } from '../theme';
 import { BusinessFileImage } from './BusinessFileImage';
 import { BusinessFileHistory } from './BusinessFileHistory';
+import { BusinessViewerAccessHistory } from './BusinessViewerAccessHistory';
 import {BusinessDocumentCollection} from './BusinessDocumentCollection';
 
 const labels: Record<FileSlot, string> = { logo: 'Business logo', cover: 'Cover photo', 'pitch-deck': 'Pitch deck', 'business-plan': 'Business plan' };
-const stages = [['public', 'Public'], ['stage_2', 'Stage 2'], ['stage_3', 'Stage 3'], ['stage_4', 'Stage 4']];
 type Pick = { slot: FileSlot; uri: string; name: string; mime: string; size?: number; file?: globalThis.File; temporary: boolean;collection?:boolean;documentId?:string };
 type Pending = { key: string; revision: number; slot: FileSlot; stage: string; pick?: Pick;collection?:boolean;documentId?:string };
 const pdf = (slot: FileSlot) => slot === 'pitch-deck' || slot === 'business-plan';
@@ -132,6 +132,7 @@ export function BusinessFilesPanel({ businessId, businessName, businessStatus, o
       clearPick();
       pickRef.current = picked;
       setSelected(picked);
+      if (pdf(picked.slot)) setStage(picked.slot === 'pitch-deck' ? 'stage_3' : 'stage_4');
     } catch (reason) {
       if (focus.current === version) setError(businessMessage(reason));
     } finally { if (focus.current === version) lock.current = false; }
@@ -258,12 +259,13 @@ export function BusinessFilesPanel({ businessId, businessName, businessStatus, o
       {!canEdit && <Text style={styles.muted}>File changes are locked in the current Business state. Existing owner downloads remain available.</Text>}
       <BusinessFileHistory businessId={businessId} />
       <BusinessFileHistory businessId={businessId} versions />
+      <BusinessViewerAccessHistory businessId={businessId} />
       {fileSlots.filter((slot) => !pdf(slot) || state.syntheticPdfEnabled).map((slot) => {
         const file = state.files.find((item) => item.slot === slot);
         return <View style={styles.section} key={slot}>
           <Text style={styles.title}>{labels[slot]}</Text>
           <Text style={styles.muted}>{file
-            ? `${file.filename} · ${Math.ceil(file.byteSize / 1024)} KB · ${new Date(file.uploadedAt).toLocaleDateString()} ${file.stage ? '· Tag: ' + stages.find(([value]) => value === file.stage)?.[1] : ''}`
+            ? `${file.filename} · ${Math.ceil(file.byteSize / 1024)} KB · ${new Date(file.uploadedAt).toLocaleDateString()} ${file.stage ? '· Stored tag: ' + file.stage.replace('_',' ') : ''}`
             : 'No saved file'}</Text>
           <View style={styles.row}>
             <Button variant="ghost" label={`${file ? 'Replace' : 'Select'} ${labels[slot]}`} disabled={busy || uncertain || !canEdit}
@@ -284,12 +286,7 @@ export function BusinessFilesPanel({ businessId, businessName, businessStatus, o
     {selected && canEdit && <View style={styles.section}>
       <Text style={styles.title}>Selected · {selected.name}</Text>
       {!pdf(selected.slot) && <Image source={{ uri: selected.uri }} style={styles.preview} resizeMode="contain" accessibilityLabel="Selected image preview" />}
-      {pdf(selected.slot) && <View style={styles.row}>
-        {stages.map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: stage === value }}
-          disabled={busy || uncertain} style={[styles.tag, stage === value && styles.selectedTag]} onPress={() => setStage(value)}>
-          <Text style={styles.title}>{label}</Text>
-        </Pressable>)}
-      </View>}
+      {pdf(selected.slot) && <Text style={styles.muted}>{selected.slot === 'pitch-deck' ? 'Pitch Deck · Stage 3 · requires current NDA, Tier 1 and active disclosure authorization.' : 'Business Plan · Stage 4 · requires all Stage 3 conditions and current Founder authorization.'} Category controls access; the file stays private until all server checks pass.</Text>}
       {!uncertain && <View style={styles.row}>
         <Button label={`Upload ${labels[selected.slot]}`} loading={busy}
           disabled={!state || (pdf(selected.slot) && !stage)}

@@ -4,6 +4,7 @@ const { ApiError } = require('../../middleware/api-error');
 const { participantAuth } = require('../auth/auth.controller');
 const { accountRoles, resolveRole } = require('../profiles/profile.roles');
 const { project } = require('../businesses/lifecycle/projection');
+const { readBusinessDisclosure, withReadSnapshot } = require('../disclosures/repository');
 
 const PROJECTION_VERSION = 'business-teaser-v1';
 const DEFAULT_LIMIT = 20;
@@ -148,7 +149,10 @@ async function authorizedRole(db, req) {
 function createBusinessDiscoveryRouter({ db, authenticate = participantAuth } = {}) {
   // Defer database configuration until a request reaches this router. This keeps
   // importing the application safe for tooling that does not initialize a DB.
-  const database = db ?? { execute: (...args) => require('../../config/database').execute(...args) };
+  const database = db ?? {
+    execute: (...args) => require('../../config/database').execute(...args),
+    getConnection: (...args) => require('../../config/database').getConnection(...args),
+  };
   const router = express.Router();
   router.use(authenticate);
   router.use((_req, res, next) => {
@@ -207,23 +211,26 @@ function createBusinessDiscoveryRouter({ db, authenticate = participantAuth } = 
 
   router.get('/businesses/:businessId', async (req, res, next) => {
     try {
-      const viewerId = await authorizedRole(database, req);
       const businessId = req.params.businessId;
       if (!uuid.test(businessId)) throw new ApiError(404, 'NOT_FOUND', 'Business not found.');
-      const [rows] = await database.execute(`SELECT b.public_id AS businessId, s.snapshot_json AS snapshotJson,
-          s.snapshot_sha256 AS snapshotHash
-        FROM businesses b
-        JOIN account_roles owner_role ON owner_role.id = b.owner_account_role_id
-        JOIN accounts owner ON owner.id = owner_role.account_id
-        JOIN business_submissions s ON s.business_id = b.id
-        WHERE b.public_id = ? AND b.status = 'published' AND s.status = 'approved'
-          AND s.projection_version = ? AND s.content_revision = b.content_revision
-          AND s.id = (SELECT MAX(latest.id) FROM business_submissions latest WHERE latest.business_id = b.id)
-          AND owner_role.role_code = 'founder' AND owner_role.removed_at IS NULL
-          AND owner.status = 'active' AND owner.id <> ?
-        LIMIT 1`, [businessId, PROJECTION_VERSION, viewerId]);
-      if (!rows.length) throw new ApiError(404, 'NOT_FOUND', 'Business not found.');
-      res.status(200).json({ data: snapshotFromRow(rows[0]), meta: { requestId: req.requestId } });
+      const data = await withReadSnapshot(database, async (db) => {
+        const viewerId = await authorizedRole(db, req);
+        const [rows] = await db.execute(`SELECT b.public_id AS businessId, s.snapshot_json AS snapshotJson,
+            s.snapshot_sha256 AS snapshotHash
+          FROM businesses b
+          JOIN account_roles owner_role ON owner_role.id = b.owner_account_role_id
+          JOIN accounts owner ON owner.id = owner_role.account_id
+          JOIN business_submissions s ON s.business_id = b.id
+          WHERE b.public_id = ? AND b.status = 'published' AND s.status = 'approved'
+            AND s.projection_version = ? AND s.content_revision = b.content_revision
+            AND s.id = (SELECT MAX(latest.id) FROM business_submissions latest WHERE latest.business_id = b.id)
+            AND owner_role.role_code = 'founder' AND owner_role.removed_at IS NULL
+            AND owner.status = 'active' AND owner.id <> ?
+          LIMIT 1`, [businessId, PROJECTION_VERSION, viewerId]);
+        if (!rows.length) throw new ApiError(404, 'NOT_FOUND', 'Business not found.');
+        return readBusinessDisclosure(db, req, businessId, snapshotFromRow(rows[0]));
+      });
+      res.status(200).json({ data, meta: { requestId: req.requestId } });
     } catch (error) {
       next(error);
     }

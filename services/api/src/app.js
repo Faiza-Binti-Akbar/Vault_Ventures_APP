@@ -48,6 +48,9 @@ app.use('/api/v1/discovery', require('./modules/discovery/businesses').createBus
 app.use('/api/v1/me/discoverability', require('./modules/profiles/discoverability.routes').createDiscoverabilityRouter());
 app.use('/api/v1/saved-items', require('./modules/bookmarks/routes').createBookmarksRouter());
 app.use('/api/v1/matches', require('./modules/matching/routes').createMatchingRouter());
+app.use('/api/v1', require('./modules/relationships/routes').createRelationshipsRouter());
+app.use('/api/v1', require('./modules/disclosures/routes').createDisclosureRouter());
+app.use('/api/v1', require('./modules/nda/routes').createNdaRouter());
 app.get('/api/v1/reference-data/:listCode', participantAuth, getProfileCatalog);
 
 app.use((req, res, next) => {

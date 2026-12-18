@@ -3,6 +3,7 @@ const {ApiError}=require('../../../middleware/api-error');
 const repository=require('./repository');
 const storage=require('../business.file-storage');
 const digest=value=>createHash('sha256').update(value).digest('hex');
+const disclosureStage=kind=>kind==='pitch-deck'?'stage_3':kind==='business-plan'?'stage_4':null;
 function headers(req){
  const key=req.get('Idempotency-Key'),revision=req.get('If-Match');
  if(!/^[a-zA-Z0-9_-]{1,128}$/.test(key??'')||!/^"[1-9][0-9]*"$/.test(revision??''))throw new ApiError(400,'VALIDATION_FAILED','Supply an operation key and quoted Business revision.');
@@ -30,9 +31,11 @@ async function mutate(req,db,owner,business,lifecycle,files){
  let fileId;
  if(input){
    if(lifecycle.prepared.error)throw lifecycle.prepared.error;
+   const requiredStage=disclosureStage(req.method==='POST'?req.params.target:document.kind);
+   if(!requiredStage||input.stage!==requiredStage)throw new ApiError(400,'INVALID_FILE','Document category and protected disclosure stage must match.');
    if(!document){await storage.capacity(db,business.internalId);document=await repository.create(db,business.internalId,req.params.target);}
    const file=await storage.store(db,await files.directory(req,true),lifecycle.prepared.file,req.auth.participant.account_db_id,'business_pdf',lifecycle);
-   await repository.append(db,document,file.internalId,input.stage,business.revision+1);fileId=file.id;
+   await repository.append(db,document,file.internalId,requiredStage,business.revision+1);fileId=file.id;
  }else{
    const [[file]]=await db.execute('SELECT public_id FROM protected_files WHERE id=?',[document.fileInternalId]);fileId=file.public_id;
    await db.execute('UPDATE business_evidence_documents SET active=0 WHERE id=?',[document.internalId]);
@@ -42,4 +45,4 @@ async function mutate(req,db,owner,business,lifecycle,files){
  if(req.aborted||req.res.destroyed)throw new ApiError(400,'INVALID_FILE','Document request was interrupted.');
  return {data:await repository.list(db,{...business,revision:business.revision+1})};
 }
-module.exports={preflight,mutate};
+module.exports={preflight,mutate,disclosureStage};

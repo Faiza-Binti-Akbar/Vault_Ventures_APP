@@ -962,3 +962,8 @@ Still PENDING in Revision 6 and affecting the backend: G-02 / DEC-022 (NEEDS VER
 This document is a DRAFT. It has not been approved and is not development-ready. Exactly five decisions are APPROVED in DECISIONS Revision 6: G-00, G-01 / DEC-046, OD-03, OD-07 and the approach of OD-01. G-07, G-10, DEC-010, DEC-042, BR-DEC-001..012, MSG-DEC-001..013 and every other undecided item remain PENDING, NEEDS VERIFICATION or UNKNOWN. Creation of this specification is not recorded as authorised in Revision 6.
 
 **END OF DOCUMENT - Backend_Functional_Specification.md**
+
+
+### Phase 06.5 protected-document implementation evidence - 2026-12-17
+
+BE-DOC-003/004/005 and BE-AC-009/010 are implemented for the local Participant foundation using existing Phase 04 evidence, storage and immutable file versions. The server fixes pitch-deck to Stage 3 and business-plan to Stage 4; caller-supplied classification cannot reassign a slot. Viewer reads recheck exact role-scoped active Connection, current eligible publication/projection, Stage 2 authorization, bilateral exact-version NDA, required tier and current entitlement. Locked responses expose safe categories only. Content is served through private storage for the current version after append-only request evidence commits; evidence records delivery as unconfirmed. Production remains fail closed pending genuine Admin/publication and verification history, approved NDA content/authority, and OD-05 storage/scanning/delivery policy. Malware scanning is not claimed (BE-DOC-006 remains a proposal).

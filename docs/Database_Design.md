@@ -1201,3 +1201,8 @@ DATABASE-DESIGN-DOC4-0.3-DRAFT-END-MARKER
 ### Phase 05.3 Participant discovery and bookmark addendum (DEC-018 scoped owner approval, 2026-12-14)
 
 Forward-only migration `20261214130000_participant_discovery_bookmarks` adds append-only, purpose-specific Investor/Professional discovery consent and a private `participant_bookmarks` relation. Existing Phase 05.2 consent grants are unchanged. General discovery and match-candidate purposes are distinct; receiving own Business recommendations remains under the existing Phase 05.2 consent purpose. Bookmark uniqueness is scoped by owner role and, for Founder counterparty items, selected Business. Target FKs preserve referential integrity; rows are restricted from cascade deletion. APIs reauthorize target visibility on every read and preserve unavailable bookmark rows without target metadata. No Admin tables/columns or publication operations are added. Production Founder discovery stays fail-closed until genuine Admin approval, publication, moderation and lifecycle integration are available.
+
+
+### Phase 06.5 protected-document schema - 2026-12-17
+
+Forward-only migration 20261217140000_participant_protected_document_access adds a composite immutable file-version identity and append-only participant_protected_document_access_events. Events bind exact Business, document/version/file, role-scoped viewer and Connection, Stage 2 authorization, NDA version/digest, publication/projection and stage entitlement provenance. Restrictive FKs, bounded history indexes, validation and immutability triggers preserve evidence. No access grants or historical events are fabricated. Phase 04 storage and file entities remain authoritative.

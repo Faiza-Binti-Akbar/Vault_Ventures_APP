@@ -190,7 +190,7 @@ test('root layout does not mount protected screens until validated and removes a
   const allowed = render().props.children[0];
   assert.equal(allowed.props.children[1].props.guard, true);
   assert.deepEqual(allowed.props.children[1].props.children.map((screen) => screen.props.name),
-    ['home', 'businesses', 'readiness', 'discovery', 'discovery/[businessId]', 'matches', 'matches/[matchId]', 'discoverability', 'saved-items', 'discovery/participants', 'profile', 'edit-profile', 'settings', 'change-password', 'verify-email', 'identity-verification']);
+    ['home', 'businesses', 'readiness', 'discovery', 'discovery/[businessId]', 'matches', 'matches/[matchId]', 'discoverability', 'saved-items', 'relationships/index', 'relationships/interests/[interestId]', 'relationships/applications/[applicationId]', 'relationships/connections/[connectionId]', 'relationships/nda/[requestId]', 'discovery/participants', 'profile', 'edit-profile', 'settings', 'change-password', 'verify-email', 'identity-verification']);
   state = {};
   const signedOut = render().props.children[0];
   assert.equal(signedOut.props.children[1].props.guard, false);
@@ -396,6 +396,7 @@ function loadDashboardComponent(source, routes, exported, state = dashboardState
       dashboardReadable: (value) => value.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join(' '),
     },
     './DashboardIcon': { DashboardIcon: (props) => jsx('icon', props) },
+    './DashboardRelationships': { DashboardRelationships: () => jsx('relationships', { children: 'Relationship activity' }) },
     '../services/matchingApi': { getMatches: async () => state.matchPage },
     '../services/businessPresentation': presentation,
     '../services/readinessApi': { readinessLabel: (value) => value ? `${value.status} ${value.overallScore ?? ''}`.trim() : 'Readiness unavailable' },
@@ -415,7 +416,7 @@ test('Founder dashboard presents Business lifecycle, readiness, recommendations 
   const tree = Dashboard({ profile: { roleCode: 'founder', profileFields: { displayName: 'Amina' } }, tier: 1, emailVerified: true });
   const content = dashboardText(tree);
   assert.match(content, /Good morning.*Amina/);
-  assert.match(content, /Venture overview.*Published/);
+  assert.match(content, /BUSINESS OVERVIEW.*Northstar Health.*Published/);
   assert.match(content, /Northstar Health.*current 72/);
   assert.match(content, /Recommended Investors/);
   assert.match(content, /Recommended Skilled Professionals/);
@@ -489,4 +490,81 @@ test('established dashboards disclose account details on demand while onboarding
   assert.match(JSON.stringify(DashboardAccountDetails({ ...props, onboarding: false })), /Checklist action/);
   expanded = false;
   assert.equal(DashboardAccountDetails({ ...props, onboarding: true }).props.children, 'Checklist action');
+});
+
+async function renderRelationshipSnapshot(api) {
+  const source = fs.readFileSync(path.join(__dirname, '../src/workspace/DashboardRelationships.tsx'), 'utf8');
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  const jsx = (type, props) => ({ type, props });
+  const state = [];
+  const refs = [];
+  let stateIndex = 0;
+  let refIndex = 0;
+  let focus;
+  const routes = [];
+  const pending = [];
+  const mocks = {
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    react: { useCallback: (callback) => callback, useRef(initial) {
+      const index = refIndex++;
+      if (!(index in refs)) refs[index] = { current: initial };
+      return refs[index];
+    }, useState(initial) {
+      const index = stateIndex++;
+      if (!(index in state)) state[index] = initial;
+      return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
+    } },
+    'expo-router': { router: { push: (route) => routes.push(route) }, useFocusEffect: (callback) => { focus = callback; } },
+    'react-native': { ActivityIndicator: 'spinner', Pressable: 'button', Text: 'text', View: 'view', StyleSheet: { create: (value) => value, hairlineWidth: 1 } },
+    '../auth/AuthContext': { useAuth: () => ({ account: { accountId: 'participant-1' }, authenticatedFetch: async () => new Response(null, { status: 204 }) }) },
+    '../services/relationshipApi': Object.fromEntries(Object.entries(api).map(([key, request]) => [key, (...args) => { const result = request(...args); pending.push(result); return result; }])),
+    '../theme': { colors: dashboardTheme.colors, radius: dashboardTheme.radius, spacing: dashboardTheme.spacing, typography: dashboardTheme.typography },
+  };
+  const loaded = { exports: {} };
+  new Function('require', 'module', 'exports', outputText)((name) => mocks[name], loaded, loaded.exports);
+  const render = (props = { role: 'founder', businessId: 'business-1' }) => { stateIndex = 0; refIndex = 0; return loaded.exports.DashboardRelationships(props); };
+  const initial = render();
+  const cleanup = focus();
+  await Promise.resolve();
+  await Promise.allSettled(pending);
+  return { tree: render(), initial, routes, cleanup, render, focus: () => focus(), pending };
+}
+
+test('dashboard relationship snapshot uses Business-scoped contracts, navigates exact records, and separates error from empty', async () => {
+  let interestOptions;
+  let applicationOptions;
+  let connectionOptions;
+  let disclosureOptions;
+  const result = await renderRelationshipSnapshot({
+    listInterests: (_fetcher, options) => { interestOptions = options; return Promise.resolve({ items: [{ interestId: 'interest-1', direction: 'incoming', status: 'pending', participant: { displayName: 'Arif Rahman' }, business: { id: 'business-1', name: 'Northstar' } }] }); },
+    listApplications: (_fetcher, options) => { applicationOptions = options; return Promise.resolve({ items: [{ applicationId: 'application-1', status: 'shortlisted', interestedRole: 'Product Designer', applicant: { displayName: 'Nadia' }, business: { id: 'business-1', name: 'Northstar' } }] }); },
+    listConnections: (_fetcher, options) => { connectionOptions = options; return Promise.resolve({ items: [{ connectionId: 'connection-1', status: 'active', business: { id: 'business-1', name: 'Northstar' }, counterpartyRole: 'investor', counterparty: { displayName: 'Ayaan' } }] }); },
+    listDisclosureRequests: (_fetcher, options) => { disclosureOptions = options; return Promise.resolve({ items: [{ authorizationId: 'auth-1', connectionId: 'connection-1', state: 'pending', viewer: { role: 'investor', displayName: 'Ayaan' } }] }); },
+  });
+  assert.match(dashboardText(result.tree), /Arif Rahman.*pending/);
+  assert.match(dashboardText(result.tree), /Nadia.*shortlisted/);
+  assert.match(dashboardText(result.tree), /Northstar.*Review NDA & access/);
+  assert.match(dashboardText(result.tree), /Pending access requests.*Ayaan/);
+  assert.equal(interestOptions.direction, 'incoming');
+  assert.equal(applicationOptions.businessId, 'business-1');
+  assert.equal(connectionOptions.businessId, 'business-1');
+  assert.equal(connectionOptions.limit, 3);
+  assert.equal(disclosureOptions.businessId, 'business-1');
+  assert.equal(disclosureOptions.state, 'pending');
+  const interestRow = dashboardButtons(result.tree).find(({ props }) => dashboardText(props.children).includes('Arif Rahman'));
+  interestRow.props.onPress();
+  assert.deepEqual(result.routes[0], { pathname: '/relationships/interests/[interestId]', params: { interestId: 'interest-1' } });
+  result.cleanup();
+
+  const unavailable = await renderRelationshipSnapshot({
+    listInterests: () => Promise.reject(new Error('Network unavailable')),
+    listApplications: () => Promise.resolve({ items: [] }),
+    listConnections: () => Promise.resolve({ items: [] }),
+    listDisclosureRequests: () => Promise.resolve({ items: [] }),
+  });
+  const states = dashboardText(unavailable.tree);
+  assert.match(states, /Unavailable.*other relationship sections are unchanged/);
+  assert.ok(dashboardButtons(unavailable.tree).some(({ props }) => props.accessibilityLabel === 'Retry incoming interests'));
+  assert.match(states, /No recent records/);
+  unavailable.cleanup();
 });

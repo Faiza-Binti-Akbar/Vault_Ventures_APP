@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const { loadMigrations, runMigrations } = require('../scripts/run-migrations');
+const { loadMigrations, runMigrations, splitMigrationStatements } = require('../scripts/run-migrations');
 
 const migrationDirectory = path.resolve(__dirname, '../../../database/migrations');
 
@@ -74,6 +74,13 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
       '20261213121000_matching_profile_alignment',
       '20261214120000_participant_matching_foundation',
       '20261214130000_participant_discovery_bookmarks',
+      '20261216120000_participant_interest_application_connections',
+      '20261216153000_participant_connection_lifecycle',
+      '20261216170000_participant_stage2_disclosure',
+      '20261216183000_participant_nda_foundation',
+      '20261217100000_participant_stage3_entitlement',
+      '20261217120000_participant_stage4_and_entitlement_recheck',
+      '20261217140000_participant_protected_document_access',
     ],
   );
   assert.match(migrations[0].sql, /CREATE TABLE legal_document_versions/);
@@ -126,19 +133,27 @@ test('M01/M02/M03/M04 migration files load in immutable version order without le
   assert.match(phase053, /CREATE TABLE participant_bookmarks/);
   assert.match(phase053, /uq_bookmark_counterparty/);
   assert.match(phase053, /BEFORE DELETE ON participant_discoverability_consent_events/);
+  const protectedDocumentAccess = migrations.find(({ version }) => version === '20261217140000_participant_protected_document_access').sql;
+  assert.match(protectedDocumentAccess, /CREATE TABLE participant_protected_document_access_events/);
+  assert.match(protectedDocumentAccess, /uq_business_evidence_version_file/);
+  assert.match(protectedDocumentAccess, /immutable_participant_document_access_update/);
+  assert.match(protectedDocumentAccess, /immutable_participant_document_access_delete/);
+  assert.match(protectedDocumentAccess, /validate_participant_document_access/);
+  assert.match(protectedDocumentAccess, /delivery_outcome ENUM\('not_confirmed'\)/);
 });
 
 test('migration history prevents silent reruns', async () => {
   const connection = migrationConnection();
   const migrations = await loadMigrations(migrationDirectory);
   const logs = [];
+  const expectedStatements = migrations.reduce((count, migration) => count + splitMigrationStatements(migration.sql).length, 0);
 
   await runMigrations({ connection, migrations, includeDemoCatalog: true, log: (message) => logs.push(message) });
-  assert.equal(connection.migrationSql.length, migrations.length);
+  assert.equal(connection.migrationSql.length, expectedStatements);
   assert.equal(connection.applied.size, migrations.length);
 
   await runMigrations({ connection, migrations, log: (message) => logs.push(message) });
-  assert.equal(connection.migrationSql.length, migrations.length);
+  assert.equal(connection.migrationSql.length, expectedStatements);
   assert.equal(logs.filter((message) => message.startsWith('Already applied')).length, migrations.length);
 });
 
